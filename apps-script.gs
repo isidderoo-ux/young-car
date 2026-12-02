@@ -1,5 +1,5 @@
 /**
- * 타! 이거! — 차량 픽업 신청 텔레그램 봇 + 미니앱 서버 (구글 Apps Script)
+ * YOUNG CAR — 차량 픽업 신청 텔레그램 봇 + 미니앱 서버 (구글 Apps Script)
  *
  * 하는 일
  *  - 미니앱(index.html)이 보내는 요청을 처리하고 구글 시트에 저장합니다.
@@ -98,7 +98,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return ContentService.createTextOutput('타! 이거! 서버 작동 중');
+  return ContentService.createTextOutput('YOUNG CAR 서버 작동 중');
 }
 
 // =====================================================================
@@ -313,7 +313,7 @@ function respond(id, uid, accept) {
     });
     tg('sendMessage', {
       chat_id: req['신청자텔레그램ID'], parse_mode: 'HTML',
-      text: '🐯 <b>운전자가 수락했어요! 타! 이거!</b>\n\n🚗 ' + esc(driver['이름']) + ' 님 · ' + esc(driver['차량번호']) +
+      text: '✅ <b>운전자가 수락했어요!</b>\n\n🚗 ' + esc(driver['이름']) + ' 님 · ' + esc(driver['차량번호']) +
         '\n📞 ' + esc(driver['연락처']) + '\n📍 ' + esc(req['지역']) + ' · ' + esc(req['픽업위치']) +
         '\n\n운전자에게 연락해 시간을 맞춰 주세요.',
     });
@@ -411,14 +411,14 @@ function handleUpdate(update) {
   if (msg.text.charAt(0) === '/' && handleAdminCommand(msg)) return;
   tg('sendMessage', {
     chat_id: msg.chat.id, parse_mode: 'HTML',
-    text: '🐯 <b>타! 이거!</b>\n\n차가 필요하면 아래 버튼을 눌러 픽업을 신청하세요.\n' +
+    text: '🚗 <b>YOUNG CAR</b>\n\n차가 필요하면 아래 버튼을 눌러 픽업을 신청하세요.\n' +
       '운전자는 앱 오른쪽 위 ⚙️ 에서 차량을 등록하면 요청 알림을 받을 수 있어요.',
     reply_markup: { inline_keyboard: [[{ text: '🚗 픽업 신청하기', web_app: { url: MINI_APP_URL } }]] },
   });
 }
 
 function driverAlertText(r) {
-  return '🐯 <b>새 픽업 요청</b>\n\n👤 ' + esc(r['신청자']) + '\n📍 ' + esc(r['지역']) + ' · ' + esc(r['픽업위치']) +
+  return '🚗 <b>새 픽업 요청</b>\n\n👤 ' + esc(r['신청자']) + '\n📍 ' + esc(r['지역']) + ' · ' + esc(r['픽업위치']) +
     '\n📝 ' + esc(r['이동목적']) + '\n🕒 ' + esc(r['신청시각']);
 }
 

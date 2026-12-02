@@ -3,136 +3,147 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#fff0f6" />
+  <meta name="theme-color" content="#ffffff" />
   <meta name="robots" content="noindex" />
-  <title>타! 이거!</title>
-  <link rel="icon" type="image/svg+xml" href="tiger.svg" />
+  <title>YOUNG CAR</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --pink: #ff2d8a; --pink-dark: #e01873; --pink-soft: #ffe3ef; --pink-line: #f8cfe0;
-      --bg: #fff0f6; --card: #fff; --text: #2a0f1f; --muted: #9a5d7a; --dark: #2a0f1f;
+      --accent: #9b1c47; --accent-dark: #7d1238; --accent-soft: #f8eef2; --accent-line: #e9cdd8;
+      --bg: #ffffff; --surface: #f6f6f7; --card: #fff; --line: #ebebee;
+      --text: #16161a; --muted: #75757d; --faint: #a4a4ab; --dark: #16161a;
       --blue: #2aa3dd;
+      /* 예전 이름 호환 */
+      --pink: var(--accent); --pink-dark: var(--accent-dark); --pink-soft: var(--accent-soft); --pink-line: var(--line);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { margin: 0; background: var(--bg); color: var(--text); }
-    body { font-family: "Pretendard Variable", Pretendard, -apple-system, system-ui, sans-serif; font-size: 15px; line-height: 1.5; min-height: 100vh; }
-    button, input, textarea { font: inherit; color: inherit; }
+    body { font-family: "Pretendard Variable", Pretendard, -apple-system, system-ui, sans-serif; font-size: 15px; line-height: 1.55; min-height: 100vh; -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
+    button, input, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
     button { cursor: pointer; border: 0; background: none; padding: 0; }
     a { color: inherit; text-decoration: none; }
+    svg.i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-    .preview-bar { background: var(--dark); color: #fff; text-align: center; font-size: 13px; padding: 9px 12px; }
-    .wrap { max-width: 480px; margin: 0 auto; padding: 12px 16px calc(32px + env(safe-area-inset-bottom)); }
-    header { display: flex; align-items: center; gap: 10px; padding: 4px 2px 14px; }
-    header img { width: 46px; height: 46px; }
+    .preview-bar { background: var(--surface); color: var(--muted); text-align: center; font-size: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+    .wrap { max-width: 480px; margin: 0 auto; padding: 8px 20px calc(36px + env(safe-area-inset-bottom)); }
+    header { display: flex; align-items: center; gap: 10px; padding: 10px 0 18px; }
     header .t { flex: 1; }
-    header .t b { display: block; color: var(--pink); font-weight: 600; font-size: 17px; }
-    header .t small { color: var(--muted); font-size: 12.5px; }
-    .gear { width: 44px; height: 44px; border-radius: 14px; background: #fff; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(255,45,138,.08); }
+    .logo { display: block; font-weight: 700; font-size: 15px; letter-spacing: .28em; color: var(--text); }
+    .logo em { font-style: normal; color: var(--accent); }
+    header .t small { display: block; color: var(--faint); font-size: 12px; letter-spacing: .02em; margin-top: 1px; }
+    .gear { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); border: 1px solid var(--line); }
 
-    .bars { display: flex; gap: 6px; margin-bottom: 12px; }
-    .bars i { flex: 1; height: 5px; border-radius: 9px; background: var(--pink-line); }
-    .bars i.on { background: var(--pink); }
+    .bars { display: flex; align-items: center; gap: 4px; margin: 0 0 22px; }
+    .bars i { flex: 1; height: 2px; border-radius: 2px; background: var(--line); }
+    .bars i.on { background: var(--accent); }
+    .bars span { font-size: 12px; color: var(--faint); margin-left: 8px; font-variant-numeric: tabular-nums; }
 
-    .card { background: var(--card); border-radius: 22px; padding: 24px 20px; box-shadow: 0 6px 24px rgba(255,45,138,.07); margin-bottom: 16px; }
-    h1 { font-size: 25px; line-height: 1.3; margin: 0 0 6px; letter-spacing: -.02em; }
-    h2 { font-size: 20px; margin: 0 0 6px; letter-spacing: -.02em; }
-    .sub { color: var(--muted); margin: 0 0 18px; }
+    .card { background: var(--card); padding: 0; margin-bottom: 28px; }
+    .card.boxed { border: 1px solid var(--line); border-radius: 20px; padding: 22px 20px; }
+    .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .14em; color: var(--accent); text-transform: uppercase; margin: 0 0 10px; }
+    h1 { font-size: 26px; line-height: 1.32; margin: 0 0 8px; letter-spacing: -.03em; font-weight: 700; }
+    h2 { font-size: 18px; margin: 0 0 6px; letter-spacing: -.02em; font-weight: 700; }
+    .sub { color: var(--muted); margin: 0 0 24px; font-size: 14.5px; }
     .center { text-align: center; }
-    .hero { width: 120px; height: 120px; display: block; margin: 0 auto 8px; }
-    .bounce { animation: bounce 1.6s ease-in-out infinite; }
-    @keyframes bounce { 50% { transform: translateY(-6px) rotate(-3deg); } }
 
-    .bubble-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-    .bubble-row img { width: 92px; height: 92px; }
-    .bubble { background: var(--pink-soft); border-radius: 16px 16px 16px 4px; padding: 10px 14px; font-size: 15px; }
+    .badge-ic { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; margin: 8px auto 20px; background: var(--accent-soft); color: var(--accent); position: relative; }
+    .badge-ic svg.i { width: 28px; height: 28px; stroke-width: 1.5; }
+    .badge-ic.ok { background: var(--accent); color: #fff; }
+    .badge-ic.mute { background: var(--surface); color: var(--muted); }
+    .badge-ic.pulse::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1px solid var(--accent-line); animation: ring 1.8s ease-out infinite; }
+    @keyframes ring { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
 
-    ol.rules { list-style: none; padding: 0; margin: 6px 0 20px; }
-    ol.rules li { display: flex; gap: 12px; padding: 13px 0; border-bottom: 1px dashed var(--pink-line); }
-    ol.rules li:last-child { border-bottom: 0; }
-    ol.rules .n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--pink); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; margin-top: 1px; }
-    ol.rules b { display: block; font-weight: 600; }
-    ol.rules span { color: var(--muted); font-size: 14px; }
+    ol.rules { list-style: none; padding: 0; margin: 0 0 8px; border-top: 1px solid var(--line); }
+    ol.rules li { display: flex; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+    ol.rules .n { flex: none; width: 22px; font-size: 13px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; padding-top: 1px; }
+    ol.rules b { display: block; font-weight: 600; font-size: 15px; margin-bottom: 2px; }
+    ol.rules span { color: var(--muted); font-size: 13.5px; }
 
-    label.f { display: block; font-weight: 600; margin: 14px 0 7px; font-size: 14.5px; }
-    .input { width: 100%; border: 2px solid var(--pink-line); background: #fff7fb; border-radius: 14px; padding: 13px 14px; outline: none; font-size: 15px; }
-    .input:focus { border-color: var(--pink); background: #fff; }
-    textarea.input { min-height: 92px; resize: vertical; }
+    label.f { display: block; font-weight: 600; margin: 18px 0 8px; font-size: 13px; color: var(--muted); }
+    .input { width: 100%; border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 14px 15px; outline: none; font-size: 15.5px; transition: border-color .15s, background .15s; }
+    .input:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px var(--accent-soft); }
+    .input::placeholder { color: var(--faint); }
+    textarea.input { min-height: 96px; resize: vertical; }
 
-    .btn { display: block; width: 100%; background: var(--pink); color: #fff; border-radius: 16px; padding: 16px; font-size: 16px; font-weight: 600; margin-top: 20px; box-shadow: 0 6px 16px rgba(255,45,138,.25); text-align: center; }
-    .btn:active { transform: scale(.985); }
-    .btn:disabled { background: #f3b5cf; box-shadow: none; cursor: default; }
-    .btn.ghost { background: #fff; color: var(--pink); border: 2px solid var(--pink); box-shadow: none; margin-top: 10px; }
-    .btn.plain { background: var(--pink-soft); color: var(--pink-dark); box-shadow: none; margin-top: 10px; }
-    .back { display: inline-block; color: var(--muted); font-size: 14px; padding: 8px 4px; }
+    .btn { display: block; width: 100%; background: var(--accent); color: #fff; border-radius: 14px; padding: 16px; font-size: 15.5px; font-weight: 600; margin-top: 24px; text-align: center; transition: background .15s, transform .1s; }
+    .btn:active { transform: scale(.99); background: var(--accent-dark); }
+    .btn:disabled { background: #d9d9de; color: #fff; cursor: default; }
+    .btn.ghost { background: #fff; color: var(--text); border: 1px solid var(--line); margin-top: 10px; }
+    .btn.plain { background: var(--surface); color: var(--text); margin-top: 10px; }
+    .back { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13.5px; padding: 4px 0; }
 
-    .choice { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 2px solid var(--pink-line); border-radius: 18px; padding: 16px; margin-bottom: 10px; background: #fff; }
-    .choice.on { border-color: var(--pink); background: var(--pink-soft); }
+    .choice { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 10px; background: #fff; transition: border-color .15s, background .15s; }
+    .choice.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
     .choice .grow { flex: 1; min-width: 0; }
-    .choice b { display: block; font-size: 16.5px; font-weight: 600; }
-    .choice small { color: var(--muted); font-size: 13.5px; }
-    .region-emoji { font-size: 30px; }
-    .pill { flex: none; background: var(--pink-soft); color: var(--pink-dark); border-radius: 10px; padding: 6px 10px; font-size: 13px; font-weight: 600; }
-    .pill.solid { background: var(--pink); color: #fff; }
-    .check { flex: none; width: 24px; height: 24px; border: 2px solid var(--pink-line); border-radius: 7px; display: grid; place-items: center; background: #fff; }
-    .choice.on .check { border-color: var(--pink); }
-    .choice.on .check::after { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--pink); }
-    .choice.off { opacity: 1; }
+    .choice b { display: block; font-size: 16px; font-weight: 600; }
+    .choice small { color: var(--muted); font-size: 13px; }
+    .choice .chev { color: var(--faint); }
+    .ic-wrap { width: 40px; height: 40px; border-radius: 12px; background: var(--surface); display: grid; place-items: center; color: var(--accent); flex: none; }
+    .pill { flex: none; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 500; background: #fff; }
+    .pill svg.i { width: 14px; height: 14px; }
+    .pill.tg { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
+    .check { flex: none; width: 22px; height: 22px; border: 1.5px solid #cfcfd5; border-radius: 50%; display: grid; place-items: center; background: #fff; }
+    .choice.on .check { border-color: var(--accent); background: var(--accent); }
+    .choice.on .check::after { content: ""; width: 9px; height: 5px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+    .choice.off { background: var(--surface); border-color: transparent; }
     .choice.off .check { visibility: hidden; }
-    .all { color: var(--muted); font-size: 14px; padding: 6px 2px 12px; }
-    .all.on { color: var(--pink); font-weight: 600; }
-    .empty { text-align: center; color: var(--muted); padding: 22px 8px; background: #fff7fb; border-radius: 16px; }
+    .all { color: var(--muted); font-size: 13px; padding: 0 2px 12px; font-weight: 500; }
+    .all.on { color: var(--accent); }
+    .empty { text-align: center; color: var(--muted); padding: 28px 12px; background: var(--surface); border-radius: 16px; font-size: 14px; }
 
-    table.kv { width: 100%; border-collapse: collapse; margin-top: 14px; }
-    table.kv td { padding: 13px 0; border-bottom: 1px dashed var(--pink-line); vertical-align: middle; }
-    table.kv td:first-child { color: var(--muted); width: 96px; }
-    .mapbtn { display: inline-block; background: var(--pink-soft); color: var(--pink-dark); border-radius: 10px; padding: 5px 9px; font-size: 13px; font-weight: 600; margin-left: 4px; }
+    table.kv { width: 100%; border-collapse: collapse; margin-top: 8px; border-top: 1px solid var(--line); font-size: 14.5px; }
+    table.kv td { padding: 14px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    table.kv td:first-child { color: var(--muted); width: 92px; font-size: 13.5px; }
+    .mapbtn { display: inline-flex; align-items: center; gap: 3px; color: var(--accent); font-size: 13px; font-weight: 600; margin-left: 2px; }
 
-    .driver-hit { display: flex; align-items: center; gap: 12px; background: var(--pink-soft); border-radius: 18px; padding: 16px; margin-top: 18px; text-align: left; }
+    .driver-hit { display: flex; align-items: center; gap: 14px; background: var(--text); color: #fff; border-radius: 18px; padding: 18px; margin: 4px 0 20px; text-align: left; }
     .driver-hit .grow { flex: 1; }
-    .driver-hit b { color: var(--pink-dark); font-size: 17px; font-weight: 700; }
-    .driver-hit small { display: block; color: var(--muted); }
-    .call { flex: none; background: var(--pink); color: #fff; border-radius: 12px; padding: 9px 13px; font-weight: 700; font-size: 14px; }
-    .contact { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px dashed var(--pink-line); }
+    .driver-hit .k { font-size: 11px; letter-spacing: .14em; color: #e7b9c9; font-weight: 600; }
+    .driver-hit b { display: block; font-size: 19px; font-weight: 700; margin: 2px 0; }
+    .driver-hit small { display: block; color: #b9b9c0; font-size: 13px; }
+    .call { flex: none; display: inline-flex; align-items: center; gap: 6px; background: var(--accent); color: #fff; border-radius: 999px; padding: 10px 15px; font-weight: 600; font-size: 14px; }
+    .call svg.i { width: 16px; height: 16px; }
+    .call.line { background: #fff; color: var(--accent); border: 1px solid var(--accent-line); padding: 8px 13px; }
+    .contact { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
     .contact:last-child { border-bottom: 0; }
-    .contact b { color: var(--pink-dark); font-weight: 700; }
+    .contact b { font-weight: 600; }
     .contact small { display: block; color: var(--muted); font-size: 13px; }
 
-    .note { background: #fff7fb; border-radius: 14px; padding: 12px 14px; color: var(--muted); font-size: 14px; margin-top: 14px; }
-    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--pink-line); border-top-color: var(--pink); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+    .note { background: var(--surface); border-radius: 12px; padding: 12px 14px; color: var(--muted); font-size: 13.5px; margin-top: 16px; }
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 1.5px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
     /* 설정 시트 */
-    .overlay { position: fixed; inset: 0; background: rgba(42,15,31,.35); z-index: 20; display: none; }
+    .overlay { position: fixed; inset: 0; background: rgba(22,22,26,.4); z-index: 20; display: none; backdrop-filter: blur(2px); }
     .overlay.show { display: block; }
-    .sheet { position: fixed; left: 0; right: 0; bottom: 0; top: 8vh; max-width: 480px; margin: 0 auto; background: var(--bg); border-radius: 26px 26px 0 0; z-index: 21; transform: translateY(105%); transition: transform .28s ease; display: flex; flex-direction: column; }
+    .sheet { position: fixed; left: 0; right: 0; bottom: 0; top: 7vh; max-width: 480px; margin: 0 auto; background: #fff; border-radius: 24px 24px 0 0; z-index: 21; transform: translateY(105%); transition: transform .3s cubic-bezier(.2,.8,.2,1); display: flex; flex-direction: column; }
     .sheet.show { transform: none; }
-    .sheet-head { display: flex; align-items: center; gap: 10px; padding: 16px 16px 10px; }
-    .sheet-head img { width: 44px; height: 44px; }
-    .sheet-head b { flex: 1; font-size: 19px; }
-    .x { width: 44px; height: 44px; border-radius: 14px; background: #fff; font-size: 22px; }
-    .tabs { display: flex; gap: 6px; background: var(--pink-soft); border-radius: 16px; padding: 5px; margin: 0 16px 14px; }
-    .tabs button { flex: 1; padding: 11px 6px; border-radius: 12px; color: var(--muted); font-size: 14.5px; }
-    .tabs button.on { background: var(--pink); color: #fff; font-weight: 600; }
-    .sheet-body { flex: 1; overflow-y: auto; padding: 0 16px calc(24px + env(safe-area-inset-bottom)); }
+    .sheet-head { display: flex; align-items: center; gap: 10px; padding: 20px 20px 14px; }
+    .sheet-head b { flex: 1; font-size: 19px; font-weight: 700; }
+    .x { width: 36px; height: 36px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; color: var(--muted); }
+    .tabs { display: flex; gap: 22px; margin: 0 20px 18px; border-bottom: 1px solid var(--line); }
+    .tabs button { padding: 10px 0 12px; color: var(--faint); font-size: 14.5px; font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+    .tabs button.on { color: var(--text); border-bottom-color: var(--text); }
+    .sheet-body { flex: 1; overflow-y: auto; padding: 0 20px calc(28px + env(safe-area-inset-bottom)); }
     .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-    .chip { border: 2px solid var(--pink-line); background: #fff7fb; border-radius: 12px; padding: 9px 16px; }
-    .chip.on { border-color: var(--pink); background: var(--pink); color: #fff; font-weight: 600; }
-    .req { border: 2px solid var(--pink-line); background: #fff; border-radius: 18px; padding: 14px; margin-bottom: 10px; }
-    .req .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-    .req .top small { color: var(--muted); }
+    .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 9px 18px; font-size: 14px; }
+    .chip.on { border-color: var(--text); background: var(--text); color: #fff; font-weight: 600; }
+    .req { border: 1px solid var(--line); background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 10px; }
+    .req .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .req .top small { color: var(--faint); font-size: 12px; }
     .req p { margin: 2px 0; font-size: 14px; }
-    .req .act { display: flex; gap: 8px; margin-top: 10px; }
-    .req .act button { flex: 1; padding: 10px; border-radius: 12px; font-weight: 600; background: var(--pink-soft); color: var(--pink-dark); }
-    .req .act button.yes { background: var(--pink); color: #fff; }
-    .badge { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 8px; background: var(--pink-soft); color: var(--pink-dark); }
-    .badge.accepted { background: var(--pink); color: #fff; }
-    .badge.rejected, .badge.canceled, .badge.expired { background: #eee3e8; color: #8b6b7a; }
-    .section-t { font-weight: 700; margin: 16px 2px 10px; color: var(--muted); font-size: 14px; }
+    .req .act { display: flex; gap: 8px; margin-top: 12px; }
+    .req .act button { flex: 1; padding: 11px; border-radius: 12px; font-weight: 600; background: var(--surface); color: var(--text); font-size: 14px; }
+    .req .act button.yes { background: var(--accent); color: #fff; }
+    .badge { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+    .badge.accepted { background: var(--accent); color: #fff; }
+    .badge.rejected, .badge.canceled, .badge.expired { background: var(--surface); color: var(--muted); }
+    .section-t { font-size: 12px; font-weight: 600; letter-spacing: .12em; color: var(--faint); margin: 6px 0 12px; }
 
     /* 미리보기용 텔레그램 알림 */
-    .tg-pop { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translate(-50%, 140%); width: min(360px, calc(100% - 32px)); background: #dcebf6; border-radius: 18px; overflow: hidden; z-index: 30; box-shadow: 0 12px 40px rgba(0,0,0,.22); transition: transform .3s ease; }
+    .tg-pop { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translate(-50%, 140%); width: min(360px, calc(100% - 32px)); background: #dcebf6; border-radius: 18px; overflow: hidden; z-index: 30; box-shadow: 0 16px 48px rgba(0,0,0,.2); transition: transform .3s ease; }
     .tg-pop.show { transform: translate(-50%, 0); }
     .tg-pop .h { background: var(--blue); color: #fff; display: flex; align-items: center; gap: 8px; padding: 11px 14px; font-size: 14px; }
     .tg-pop .h b { flex: 1; }
@@ -141,8 +152,8 @@
     .tg-pop .k { display: flex; gap: 6px; padding: 0 10px 10px; }
     .tg-pop .k button { flex: 1; background: #fff; border-radius: 10px; padding: 10px; color: var(--blue); font-weight: 600; }
 
-    .toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--dark); color: #fff; padding: 12px 18px; border-radius: 14px; z-index: 40; width: max-content; max-width: calc(100% - 48px); font-size: 14.5px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
-    .toast.show { opacity: 1; }
+    .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translate(-50%, 8px); background: var(--text); color: #fff; padding: 12px 18px; border-radius: 12px; z-index: 40; width: max-content; max-width: calc(100% - 48px); font-size: 14px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
   </style>
 </head>
 <body>
@@ -150,10 +161,9 @@
 
 <div class="wrap">
   <header>
-    <img src="tiger.svg" alt="" />
-    <div class="t"><b>타! 이거!</b><small id="regionsLabel">픽업 신청</small></div>
+    <div class="t"><span class="logo">YOUNG<em>·</em>CAR</span><small id="regionsLabel">픽업 신청</small></div>
     <button class="gear" data-act="openSettings" aria-label="설정">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2a0f1f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
   </header>
   <main id="view"></main>
@@ -162,8 +172,8 @@
 <div id="overlay" class="overlay" data-act="closeSettings"></div>
 <div id="sheet" class="sheet" role="dialog" aria-label="설정">
   <div class="sheet-head">
-    <img src="tiger.svg" alt="" /><b>설정</b>
-    <button class="x" data-act="closeSettings" aria-label="닫기">×</button>
+    <b>설정</b>
+    <button class="x" data-act="closeSettings" aria-label="닫기"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="tabs">
     <button data-act="tab" data-tab="car">차량 등록</button>
@@ -197,7 +207,7 @@ const IN_TG = !!(tg && tg.initData);
 const PREVIEW = !API_URL || !IN_TG;
 if (tg) {
   tg.ready(); tg.expand();
-  try { tg.setHeaderColor("#fff0f6"); tg.setBackgroundColor("#fff0f6"); } catch (_) {}
+  try { tg.setHeaderColor("#ffffff"); tg.setBackgroundColor("#ffffff"); } catch (_) {}
   tg.BackButton.onClick(goBack);
 }
 document.getElementById("previewBar").hidden = !PREVIEW;
@@ -311,8 +321,8 @@ function showMockTelegram(r) {
   if (!drv) return;
   const pop = document.getElementById("tgPop");
   pop.innerHTML = `
-    <div class="h"><b>🐯 타! 이거! 봇</b><small>${esc(drv.name)}님 텔레그램 (미리보기)</small><button data-act="tgClose" style="color:#fff;font-size:20px;padding:0 4px">×</button></div>
-    <div class="m"><b>🐯 새 픽업 요청</b>
+    <div class="h"><b>YOUNG CAR 봇</b><small>${esc(drv.name)}님 텔레그램 (미리보기)</small><button data-act="tgClose" style="color:#fff;font-size:20px;padding:0 4px">×</button></div>
+    <div class="m"><b>🚗 새 픽업 요청</b>
 
 👤 ${esc(r.applicant.name)}
 📍 ${esc(r.region)} · ${esc(r.spot.name)}
@@ -323,6 +333,24 @@ function showMockTelegram(r) {
     <div class="k"><button data-act="tgAnswer" data-yes="1" data-id="${r.id}" data-driver="${drv.id}">✅ 수락</button><button data-act="tgAnswer" data-id="${r.id}" data-driver="${drv.id}">❌ 거절</button></div>`;
   pop.classList.add("show");
 }
+
+// ===================== 아이콘 =====================
+const ICON = {
+  car: '<path d="M5 17h14M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M3 17v-4l2-5a2 2 0 0 1 1.9-1.3h10.2A2 2 0 0 1 19 8l2 5v4h-2M3 17h2"/><path d="M5.5 12h13"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  x: '<path d="M7 7l10 10M17 7L7 17"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>',
+  shield: '<path d="M12 3l7 3v5.5c0 4.5-3 8-7 9.5-4-1.5-7-5-7-9.5V6z"/><path d="M9 12l2 2 4-4"/>',
+  phone: '<path d="M5 4h3.5l1.5 4-2 1.5a11 11 0 0 0 6.5 6.5L16 14l4 1.5V19a1.5 1.5 0 0 1-1.6 1.5A16 16 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"/>',
+  chev: '<path d="M9.5 6l6 6-6 6"/>',
+  back: '<path d="M14.5 6l-6 6 6 6"/>',
+  send: '<path d="M21 3L10 14M21 3l-6.5 18-4.5-7-7-4.5z"/>',
+  map: '<path d="M7 17L17 7M9 7h8v8"/>',
+};
+function ic(name, cls = "i") { return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`; }
+function badgeIc(name, tone = "") { return `<div class="badge-ic ${tone}">${ic(name)}</div>`; }
 
 // ===================== 화면 =====================
 const $view = document.getElementById("view");
@@ -337,20 +365,20 @@ function render() {
 
 function bars() {
   const i = STEPS.indexOf(S.step);
-  return `<div class="bars">${STEPS.map((_, j) => `<i class="${j <= i ? "on" : ""}"></i>`).join("")}</div>`;
+  return `<div class="bars">${STEPS.map((_, j) => `<i class="${j <= i ? "on" : ""}"></i>`).join("")}<span>${i + 1} / ${STEPS.length}</span></div>`;
 }
 
 function vLoading() {
-  return `<div class="card center"><img class="hero bounce" src="tiger.svg" alt=""><p class="sub"><span class="spinner"></span>불러오는 중…</p></div>`;
+  return `<div class="card center" style="padding-top:60px"><p class="sub"><span class="spinner"></span>불러오는 중…</p></div>`;
 }
 
 function vGate() {
   return `<div class="card center">
-    <img class="hero" src="tiger.svg" alt="">
+    ${badgeIc("lock")}
     <h1>입장 암호를 넣어 주세요</h1>
     <p class="sub">이름과 연락처를 지키기 위해 공동체 사람만 쓸 수 있어요.<br>암호는 관리자에게 물어보세요. 한 번 넣으면 다시 묻지 않아요.</p>
     <form id="gateForm" style="text-align:left">
-      <input class="input" id="gateCode" name="code" type="password" autocomplete="off" maxlength="30" placeholder="입장 암호" required style="text-align:center;font-size:18px;letter-spacing:.2em">
+      <input class="input" id="gateCode" name="code" type="password" autocomplete="off" maxlength="30" placeholder="입장 암호" required style="text-align:center;font-size:18px;letter-spacing:.3em">
       <button class="btn" type="submit">들어가기</button>
     </form>
   </div>`;
@@ -365,10 +393,10 @@ function showGate() {
 
 function vEtiquette() {
   return `<div class="card">
-    <div class="bubble-row"><img src="tiger.svg" alt=""><div class="bubble">타기 전에<br>꼭 읽어 주세요</div></div>
+    <p class="eyebrow">Before you ride</p>
     <h1>차량 탑승 예의예절</h1>
     <p class="sub">모두가 기분 좋게 타고 내리기 위한 약속이에요.</p>
-    <ol class="rules">${ETIQUETTE.map((r, i) => `<li><span class="n">${i + 1}</span><div><b>${r[0]}</b><span>${r[1]}</span></div></li>`).join("")}</ol>
+    <ol class="rules">${ETIQUETTE.map((r, i) => `<li><span class="n">${String(i + 1).padStart(2, "0")}</span><div><b>${r[0]}</b><span>${r[1]}</span></div></li>`).join("")}</ol>
     <button class="btn" data-act="agree">네, 꼭 지킬게요</button>
   </div>`;
 }
@@ -379,9 +407,9 @@ function vRegion() {
     <h1>어느 지역에서 타세요?</h1>
     <p class="sub">타는 곳이 있는 지역을 골라 주세요.</p>
     ${S.regions.map((r) => `<button class="choice${S.region === r.name ? " on" : ""}" data-act="region" data-v="${esc(r.name)}">
-      <span class="region-emoji">🚗</span><span class="grow"><b>${esc(r.name)}</b><small>픽업 위치 ${r.spots.length}곳</small></span><span class="pill">선택</span></button>`).join("")}
+      <span class="ic-wrap">${ic("pin")}</span><span class="grow"><b>${esc(r.name)}</b><small>픽업 위치 ${r.spots.length}곳</small></span><span class="chev">${ic("chev")}</span></button>`).join("")}
   </div>
-  <button class="back" data-act="to" data-v="etiquette">← 예의예절 다시 보기</button>`;
+  <button class="back" data-act="to" data-v="etiquette">${ic("back")}예의예절 다시 보기</button>`;
 }
 
 function vApplicant() {
@@ -399,7 +427,7 @@ function vApplicant() {
       <button class="btn" type="submit">확인</button>
     </form>
   </div>
-  <button class="back" data-act="to" data-v="region">← 지역 다시 고르기</button>`;
+  <button class="back" data-act="to" data-v="region">${ic("back")}지역 다시 고르기</button>`;
 }
 
 function vSpot() {
@@ -409,9 +437,9 @@ function vSpot() {
     <p class="sub">${esc(S.region)} · 픽업 위치를 골라 주세요.</p>
     ${r.spots.map((s) => `<div class="choice${S.spot && S.spot.name === s.name ? " on" : ""}" role="button" tabindex="0" data-act="spot" data-v="${esc(s.name)}">
       <span class="grow"><b>${esc(s.name)}</b><small>${esc(s.area || S.region)}</small></span>
-      <a class="pill" href="${esc(s.map)}" data-act="link" target="_blank" rel="noopener">구글맵</a></div>`).join("")}
+      <a class="pill" href="${esc(s.map)}" data-act="link" target="_blank" rel="noopener">지도 ${ic("map")}</a></div>`).join("")}
   </div>
-  <button class="back" data-act="to" data-v="applicant">← 신청자 정보 다시 적기</button>`;
+  <button class="back" data-act="to" data-v="applicant">${ic("back")}신청자 정보 다시 적기</button>`;
 }
 
 function vDrivers() {
@@ -423,21 +451,21 @@ function vDrivers() {
   else list = `${linked.length ? `<button class="all${n && n === linked.length ? " on" : ""}" data-act="all">${n && n === linked.length ? "✓ " : ""}전체 선택</button>` : ""}
     ${S.drivers.map((d) => d.linked
       ? `<button class="choice${S.selected.has(d.id) ? " on" : ""}" data-act="pick" data-v="${esc(d.id)}">
-          <span class="check"></span><span class="grow"><b>${esc(d.name)}</b><small>${esc(d.car)} · ${esc(d.home)} · ${esc(d.phone)}</small></span><span class="pill">텔레그램</span></button>`
-      : `<div class="choice off"><span class="check"></span><span class="grow"><b>${esc(d.name)}</b><small>${esc(d.car)} · 텔레그램 미연결 · 전화로 연락해 주세요</small></span><a class="pill" href="tel:${esc(d.phone)}">전화</a></div>`).join("")}`;
+          <span class="check"></span><span class="grow"><b>${esc(d.name)}</b><small>${esc(d.car)} · ${esc(d.home)} · ${esc(d.phone)}</small></span><span class="pill tg">알림</span></button>`
+      : `<div class="choice off"><span class="check"></span><span class="grow"><b>${esc(d.name)}</b><small>${esc(d.car)} · 텔레그램 미연결 · 전화로 연락해 주세요</small></span><a class="call line" href="tel:${esc(d.phone)}">${ic("phone")}전화</a></div>`).join("")}`;
   return `${bars()}<div class="card">
     <h1>누구에게 부탁할까요?</h1>
     <p class="sub">${esc(S.spot.name)} · 알림 보낼 운전자를 골라 주세요. 여러 명 골라도 돼요.</p>
     ${list}
     <button class="btn" data-act="send" ${!n || S.sending ? "disabled" : ""}>${S.sending ? '<span class="spinner"></span>보내는 중…' : n ? `선택한 ${n}명에게 요청 보내기` : "운전자를 골라 주세요"}</button>
   </div>
-  <button class="back" data-act="to" data-v="spot">← 픽업 위치 다시 고르기</button>`;
+  <button class="back" data-act="to" data-v="spot">${ic("back")}픽업 위치 다시 고르기</button>`;
 }
 
 function detailRows(r) {
   return `<table class="kv">
     <tr><td>지역</td><td>${esc(r.region)}</td></tr>
-    <tr><td>픽업 위치</td><td>${esc(r.spot.name)} · <a class="mapbtn" href="${esc(r.spot.map)}" data-act="link" target="_blank" rel="noopener">구글맵</a></td></tr>
+    <tr><td>픽업 위치</td><td>${esc(r.spot.name)} <a class="mapbtn" href="${esc(r.spot.map)}" data-act="link" target="_blank" rel="noopener">지도 ${ic("map")}</a></td></tr>
     <tr><td>신청자</td><td>${esc(r.applicant.name)}${r.applicant.phone ? " · " + esc(r.applicant.phone) : ""}</td></tr>
     <tr><td>이동 목적</td><td>${esc(r.applicant.purpose)}</td></tr>
   </table>`;
@@ -448,8 +476,8 @@ function vResult() {
   if (r.status === "waiting") {
     const left = r.sentCount - r.rejectedCount;
     return `<div class="card center">
-      <img class="hero bounce" src="tiger.svg" alt="">
-      <h1>운전자 응답을 기다리는 중…</h1>
+      ${badgeIc("clock", "pulse")}
+      <h1>운전자 응답을 기다리는 중</h1>
       <p class="sub">고른 운전자 ${r.sentCount}명에게 텔레그램 알림을 보냈어요. 수락하면 이 화면에 바로 떠요.</p>
       <div style="text-align:left">${detailRows(r)}</div>
       ${r.rejectedCount ? `<div class="note">${r.rejectedCount}명은 이번에 어렵다고 했어요. ${left}명의 응답을 기다리고 있어요.</div>` : ""}
@@ -460,16 +488,16 @@ function vResult() {
     const d = r.driver || {};
     const area = r.areaDrivers || [];
     return `<div class="card center">
-      <img class="hero" src="tiger.svg" alt="">
-      <h1>운전자가 수락했어요!</h1>
+      ${badgeIc("check", "ok")}
+      <h1>운전자가 수락했어요</h1>
       <p class="sub">아래 운전자에게 연락해 시간을 맞춰 주세요.</p>
-      <div class="driver-hit"><div class="grow"><b>${esc(d.name)} 님</b><small>${esc(d.car)} · ${esc(d.phone)}</small></div><a class="call" href="tel:${esc(d.phone)}">전화</a></div>
+      <div class="driver-hit"><div class="grow"><span class="k">YOUR DRIVER</span><b>${esc(d.name)} 님</b><small>${esc(d.car)} · ${esc(d.phone)}</small></div><a class="call" href="tel:${esc(d.phone)}">${ic("phone")}전화</a></div>
       <div style="text-align:left">${detailRows(r)}</div>
     </div>
     ${area.length ? `<div class="card">
       <h2>${esc(r.spot.area)} 차량소지자 연락처</h2>
       <p class="sub">${esc(r.spot.area)}에 사는 운전자예요. 일정이 바뀌면 직접 연락해 픽업을 부탁해 보세요.</p>
-      ${area.map((x) => `<div class="contact"><div><b>${esc(x.name)} ${esc(x.phone)}</b><small>${esc(x.car)} · ${esc(x.home)}</small></div><a class="call" href="tel:${esc(x.phone)}">전화</a></div>`).join("")}
+      ${area.map((x) => `<div class="contact"><div><b>${esc(x.name)} ${esc(x.phone)}</b><small>${esc(x.car)} · ${esc(x.home)}</small></div><a class="call line" href="tel:${esc(x.phone)}">${ic("phone")}전화</a></div>`).join("")}
     </div>` : ""}
     <button class="btn plain" data-act="restart">처음으로</button>`;
   }
@@ -479,7 +507,7 @@ function vResult() {
     expired: ["응답이 없어 마감됐어요", "시간 안에 수락한 운전자가 없었어요. 다른 운전자에게 부탁하거나 전화로 연락해 보세요."],
   }[r.status];
   return `<div class="card center">
-    <img class="hero" src="tiger.svg" alt="" style="filter:grayscale(.4)">
+    ${badgeIc(r.status === "canceled" ? "x" : "clock", "mute")}
     <h1>${msg[0]}</h1>
     <p class="sub">${msg[1]}</p>
     <div style="text-align:left">${detailRows(r)}</div>
@@ -526,7 +554,7 @@ async function refreshStatus(id) {
   const prev = S.request && S.request.status;
   const j = await api("status", { id });
   S.request = j.request;
-  if (prev === "waiting" && j.request.status === "accepted") { toast("운전자가 수락했어요! 타! 이거!"); haptic("success"); }
+  if (prev === "waiting" && j.request.status === "accepted") { toast("운전자가 수락했어요"); haptic("success"); }
   if (j.request.status !== "waiting") { stopPolling(); hideTgPop(); }
   return j.request;
 }
@@ -629,7 +657,7 @@ async function saveCar(form) {
     const j = await api("saveDriver", { driver: v });
     const isNew = !S.me;
     S.me = j.me;
-    toast(j.canNotify === false ? "저장했어요. 봇에게 /start 를 보내야 알림을 받을 수 있어요." : isNew ? "차량이 등록됐어요. 타! 이거!" : "저장했어요.");
+    toast(j.canNotify === false ? "저장했어요. 봇에게 /start 를 보내야 알림을 받을 수 있어요." : isNew ? "차량이 등록됐어요" : "저장했어요.");
     haptic("success");
     renderSheet();
   } catch (e) { toast(e.message); btn.disabled = false; }
