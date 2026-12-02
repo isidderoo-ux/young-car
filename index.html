@@ -227,7 +227,8 @@ async function api(action, data = {}) {
     body: JSON.stringify(Object.assign({ action, initData: tg.initData }, data)),
   });
   const j = await res.json();
-  if (!j.ok) throw new Error(j.error || "잠시 후 다시 시도해 주세요.");
+  if (j.locked && action !== "join") showGate();
+  if (!j.ok) { const err = new Error(j.error || "잠시 후 다시 시도해 주세요."); err.locked = !!j.locked; throw err; }
   return j;
 }
 
@@ -263,7 +264,13 @@ async function mock(action, d) {
     return v;
   };
   switch (action) {
-    case "config": return { ok: true, regions: M.regions, me: M.me };
+    case "config":
+      // 미리보기에서 입장 암호 화면 보기: 주소 끝에 ?gate (암호 1234)
+      if (/[?&]gate/.test(location.search) && !M.joined) { showGate(); const e = new Error("입장 암호를 넣어 주세요."); e.locked = true; throw e; }
+      return { ok: true, regions: M.regions, me: M.me };
+    case "join":
+      if (d.code.trim() !== "1234") throw new Error("암호가 달라요. (미리보기 암호: 1234)");
+      M.joined = true; return { ok: true };
     case "drivers": return { ok: true, drivers: M.drivers.filter((x) => x.region === d.region && x !== M.me).sort((a, b) => b.linked - a.linked) };
     case "create": {
       const spot = M.regions.find((r) => r.name === d.region).spots.find((s) => s.name === d.spot);
@@ -322,9 +329,9 @@ const $view = document.getElementById("view");
 const STEPS = ["region", "applicant", "spot", "drivers"];
 
 function render() {
-  const fn = { etiquette: vEtiquette, region: vRegion, applicant: vApplicant, spot: vSpot, drivers: vDrivers, result: vResult, loading: vLoading }[S.step];
+  const fn = { gate: vGate, etiquette: vEtiquette, region: vRegion, applicant: vApplicant, spot: vSpot, drivers: vDrivers, result: vResult, loading: vLoading }[S.step];
   $view.innerHTML = fn();
-  if (tg) S.step === "etiquette" || S.step === "result" || S.step === "loading" ? tg.BackButton.hide() : tg.BackButton.show();
+  if (tg) ["gate", "etiquette", "result", "loading"].includes(S.step) ? tg.BackButton.hide() : tg.BackButton.show();
   window.scrollTo(0, 0);
 }
 
@@ -335,6 +342,25 @@ function bars() {
 
 function vLoading() {
   return `<div class="card center"><img class="hero bounce" src="tiger.svg" alt=""><p class="sub"><span class="spinner"></span>불러오는 중…</p></div>`;
+}
+
+function vGate() {
+  return `<div class="card center">
+    <img class="hero" src="tiger.svg" alt="">
+    <h1>입장 암호를 넣어 주세요</h1>
+    <p class="sub">이름과 연락처를 지키기 위해 공동체 사람만 쓸 수 있어요.<br>암호는 관리자에게 물어보세요. 한 번 넣으면 다시 묻지 않아요.</p>
+    <form id="gateForm" style="text-align:left">
+      <input class="input" id="gateCode" name="code" type="password" autocomplete="off" maxlength="30" placeholder="입장 암호" required style="text-align:center;font-size:18px;letter-spacing:.2em">
+      <button class="btn" type="submit">들어가기</button>
+    </form>
+  </div>`;
+}
+
+function showGate() {
+  stopPolling(); hideTgPop();
+  document.getElementById("overlay").classList.remove("show");
+  document.getElementById("sheet").classList.remove("show");
+  if (S.step !== "gate") go("gate");
 }
 
 function vEtiquette() {
@@ -709,11 +735,23 @@ document.addEventListener("submit", (ev) => {
     return go("spot");
   }
   if (form.id === "carForm") return saveCar(form);
+  if (form.id === "gateForm") return submitGate(form);
 });
 
 document.addEventListener("input", (ev) => {
   if (ev.target.inputMode === "tel") ev.target.value = formatPhone(ev.target.value);
 });
+
+async function submitGate(form) {
+  const btn = form.querySelector("button");
+  btn.disabled = true;
+  try {
+    await api("join", { code: form.code.value });
+    haptic("success");
+    toast("환영해요!");
+    init();
+  } catch (e) { toast(e.message); haptic("error"); btn.disabled = false; form.code.select(); }
+}
 
 // ===================== 도우미 =====================
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
@@ -745,12 +783,15 @@ function haptic(kind) {
 }
 
 // ===================== 시작 =====================
-(async function init() {
+async function init() {
   S.step = "loading"; render();
   try {
     const j = await api("config");
     S.regions = j.regions || []; S.me = j.me || null;
-  } catch (e) { toast(e.message); }
+  } catch (e) {
+    if (e.locked) return; // 입장 암호 화면
+    toast(e.message);
+  }
   document.getElementById("regionsLabel").textContent = S.regions.map((r) => r.name).join(" · ") || "픽업 신청";
 
   // 기다리던 요청이 있으면 (12시간 안) 그 화면으로 돌아간다.
@@ -763,7 +804,8 @@ function haptic(kind) {
     LS.set("lastRequest", null);
   }
   go("etiquette");
-})();
+}
+init();
 </script>
 </body>
 </html>

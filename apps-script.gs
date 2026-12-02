@@ -30,6 +30,16 @@ const EXPIRE_MINUTES = 60;
 // (선택) 모든 요청 사본을 받을 관리자 채팅 ID. 봇에게 /id 를 보내면 알려줍니다. 비우면 보내지 않습니다.
 const ADMIN_CHAT_ID = '';
 
+// 관리자 텔레그램 ID (여러 명 가능). 봇에게 /id 를 보내면 알려줍니다. 예: ['123456789', '987654321']
+// 관리자는 봇에게 /code 새암호 를 보내 입장 암호를 바꿀 수 있습니다.
+const ADMIN_IDS = [];
+
+// 처음 입장 암호. 관리자가 /code 로 바꾸면 그 값이 우선합니다. 비워 두고 /code 로 정하지 않으면 암호 없이 누구나 씁니다.
+const DEFAULT_ACCESS_CODE = '';
+
+// 암호를 이 횟수만큼 연속으로 틀리면 30분 동안 입력을 막습니다.
+const MAX_CODE_TRIES = 5;
+
 // ----- 2. 아래는 수정하지 않아도 됩니다 ---------------------------------
 
 const TZ = 'Asia/Seoul';
@@ -41,6 +51,7 @@ const SHEETS = {
       '보낸운전자', '거절한운전자', '상태', '수락운전자', '처리시각', '메시지'],
   },
   spots: { name: '픽업장소', headers: ['지역', '픽업위치', '동네', '지도링크'] },
+  members: { name: '회원', headers: ['텔레그램ID', '이름', '통과일'] },
 };
 // 처음 실행할 때 '픽업장소' 탭에 들어가는 예시입니다. 시트에서 마음대로 고치세요.
 const DEFAULT_SPOTS = [
@@ -99,6 +110,10 @@ function handleApi(body) {
   if (!user) return { ok: false, error: '텔레그램에서 열어 주세요.' };
   const uid = String(user.id);
 
+  // 입장 암호: 통과한 사람(회원 탭)만 나머지 기능을 쓸 수 있다.
+  if (body.action === 'join') return withLock(() => join(String(body.code || ''), user));
+  if (!isMember(uid)) return { ok: false, locked: true, error: '입장 암호를 넣어 주세요.' };
+
   switch (body.action) {
     case 'config':
       return { ok: true, regions: getRegions(), me: publicDriver(findDriverByTg(uid), true) };
@@ -121,6 +136,81 @@ function handleApi(body) {
     default:
       return { ok: false, error: 'unknown action' };
   }
+}
+
+// =====================================================================
+//  입장 암호
+// =====================================================================
+
+function getAccessCode() {
+  const saved = PropertiesService.getScriptProperties().getProperty('ACCESS_CODE');
+  return saved !== null ? saved : DEFAULT_ACCESS_CODE;
+}
+
+function isMember(uid) {
+  if (!getAccessCode()) return true; // 암호를 정하지 않으면 누구나
+  if (ADMIN_IDS.map(String).indexOf(uid) >= 0) return true;
+  return readTable('members').some((m) => m['텔레그램ID'] === uid);
+}
+
+function join(code, user) {
+  const uid = String(user.id);
+  if (isMember(uid)) return { ok: true };
+  const cache = CacheService.getScriptCache();
+  const key = 'codefail:' + uid;
+  const fails = Number(cache.get(key) || 0);
+  if (fails >= MAX_CODE_TRIES) return { ok: false, error: '여러 번 틀려서 30분 동안 입력할 수 없어요.' };
+  if (code.trim() !== getAccessCode()) {
+    cache.put(key, String(fails + 1), 1800);
+    const left = MAX_CODE_TRIES - fails - 1;
+    return { ok: false, error: left > 0 ? '암호가 달라요. (' + left + '번 남음)' : '여러 번 틀려서 30분 동안 입력할 수 없어요.' };
+  }
+  cache.remove(key);
+  const name = [user.first_name, user.last_name].filter(Boolean).join(' ') + (user.username ? ' (@' + user.username + ')' : '');
+  appendRow('members', { '텔레그램ID': uid, '이름': clean(name, 60), '통과일': nowText() });
+  return { ok: true };
+}
+
+/** 관리자 명령: /code, /code 새암호, /resetmembers */
+function handleAdminCommand(msg) {
+  const uid = String(msg.from.id);
+  if (ADMIN_IDS.map(String).indexOf(uid) < 0) return false;
+  const text = msg.text.trim();
+  const reply = (t) => tg('sendMessage', { chat_id: msg.chat.id, text: t });
+
+  let m = /^\/code(?:@\w+)?(?:\s+(.+))?$/.exec(text);
+  if (m) {
+    const count = readTable('members').length;
+    if (!m[1]) {
+      const code = getAccessCode();
+      reply(code ? '🔐 지금 입장 암호: ' + code + '\n통과한 회원: ' + count + '명\n\n바꾸려면 /code 새암호\n(암호 없애기: /code off)'
+        : '🔓 지금은 암호 없이 누구나 쓸 수 있어요.\n정하려면 /code 새암호');
+      return true;
+    }
+    const next = m[1].trim();
+    if (next === 'off') {
+      PropertiesService.getScriptProperties().setProperty('ACCESS_CODE', '');
+      reply('🔓 입장 암호를 없앴어요. 이제 누구나 쓸 수 있어요.');
+      return true;
+    }
+    if (next.length < 4 || next.length > 30) {
+      reply('암호는 4~30자로 정해 주세요.');
+      return true;
+    }
+    PropertiesService.getScriptProperties().setProperty('ACCESS_CODE', next);
+    reply('🔐 입장 암호를 바꿨어요: ' + next + '\n\n이미 통과한 ' + count + '명은 그대로 쓸 수 있어요.\n' +
+      '모두 새 암호로 다시 들어오게 하려면 /resetmembers 를 보내 주세요.');
+    return true;
+  }
+
+  if (/^\/resetmembers(?:@\w+)?$/.test(text)) {
+    const sh = sheet('members');
+    const n = sh.getLastRow() - 1;
+    if (n > 0) sh.deleteRows(2, n);
+    reply('🧹 회원 ' + Math.max(n, 0) + '명을 지웠어요. 이제 모두 새 암호를 넣어야 들어올 수 있어요.');
+    return true;
+  }
+  return false;
 }
 
 function createRequest(body, user) {
@@ -318,6 +408,7 @@ function handleUpdate(update) {
   if (!msg || !msg.text) return;
   if (/^\/id\b/.test(msg.text)) return tg('sendMessage', { chat_id: msg.chat.id, text: '이 채팅의 ID: ' + msg.chat.id });
   if (msg.chat.type !== 'private') return;
+  if (msg.text.charAt(0) === '/' && handleAdminCommand(msg)) return;
   tg('sendMessage', {
     chat_id: msg.chat.id, parse_mode: 'HTML',
     text: '🐯 <b>타! 이거!</b>\n\n차가 필요하면 아래 버튼을 눌러 픽업을 신청하세요.\n' +
