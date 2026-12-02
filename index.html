@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#fff0f6" />
+  <meta name="robots" content="noindex" />
+  <title>타! 이거!</title>
+  <link rel="icon" type="image/svg+xml" href="tiger.svg" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --pink: #ff2d8a; --pink-dark: #e01873; --pink-soft: #ffe3ef; --pink-line: #f8cfe0;
+      --bg: #fff0f6; --card: #fff; --text: #2a0f1f; --muted: #9a5d7a; --dark: #2a0f1f;
+      --blue: #2aa3dd;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); }
+    body { font-family: "Pretendard Variable", Pretendard, -apple-system, system-ui, sans-serif; font-size: 15px; line-height: 1.5; min-height: 100vh; }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; border: 0; background: none; padding: 0; }
+    a { color: inherit; text-decoration: none; }
+
+    .preview-bar { background: var(--dark); color: #fff; text-align: center; font-size: 13px; padding: 9px 12px; }
+    .wrap { max-width: 480px; margin: 0 auto; padding: 12px 16px calc(32px + env(safe-area-inset-bottom)); }
+    header { display: flex; align-items: center; gap: 10px; padding: 4px 2px 14px; }
+    header img { width: 46px; height: 46px; }
+    header .t { flex: 1; }
+    header .t b { display: block; color: var(--pink); font-weight: 600; font-size: 17px; }
+    header .t small { color: var(--muted); font-size: 12.5px; }
+    .gear { width: 44px; height: 44px; border-radius: 14px; background: #fff; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(255,45,138,.08); }
+
+    .bars { display: flex; gap: 6px; margin-bottom: 12px; }
+    .bars i { flex: 1; height: 5px; border-radius: 9px; background: var(--pink-line); }
+    .bars i.on { background: var(--pink); }
+
+    .card { background: var(--card); border-radius: 22px; padding: 24px 20px; box-shadow: 0 6px 24px rgba(255,45,138,.07); margin-bottom: 16px; }
+    h1 { font-size: 25px; line-height: 1.3; margin: 0 0 6px; letter-spacing: -.02em; }
+    h2 { font-size: 20px; margin: 0 0 6px; letter-spacing: -.02em; }
+    .sub { color: var(--muted); margin: 0 0 18px; }
+    .center { text-align: center; }
+    .hero { width: 120px; height: 120px; display: block; margin: 0 auto 8px; }
+    .bounce { animation: bounce 1.6s ease-in-out infinite; }
+    @keyframes bounce { 50% { transform: translateY(-6px) rotate(-3deg); } }
+
+    .bubble-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .bubble-row img { width: 92px; height: 92px; }
+    .bubble { background: var(--pink-soft); border-radius: 16px 16px 16px 4px; padding: 10px 14px; font-size: 15px; }
+
+    ol.rules { list-style: none; padding: 0; margin: 6px 0 20px; }
+    ol.rules li { display: flex; gap: 12px; padding: 13px 0; border-bottom: 1px dashed var(--pink-line); }
+    ol.rules li:last-child { border-bottom: 0; }
+    ol.rules .n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--pink); color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; margin-top: 1px; }
+    ol.rules b { display: block; font-weight: 600; }
+    ol.rules span { color: var(--muted); font-size: 14px; }
+
+    label.f { display: block; font-weight: 600; margin: 14px 0 7px; font-size: 14.5px; }
+    .input { width: 100%; border: 2px solid var(--pink-line); background: #fff7fb; border-radius: 14px; padding: 13px 14px; outline: none; font-size: 15px; }
+    .input:focus { border-color: var(--pink); background: #fff; }
+    textarea.input { min-height: 92px; resize: vertical; }
+
+    .btn { display: block; width: 100%; background: var(--pink); color: #fff; border-radius: 16px; padding: 16px; font-size: 16px; font-weight: 600; margin-top: 20px; box-shadow: 0 6px 16px rgba(255,45,138,.25); text-align: center; }
+    .btn:active { transform: scale(.985); }
+    .btn:disabled { background: #f3b5cf; box-shadow: none; cursor: default; }
+    .btn.ghost { background: #fff; color: var(--pink); border: 2px solid var(--pink); box-shadow: none; margin-top: 10px; }
+    .btn.plain { background: var(--pink-soft); color: var(--pink-dark); box-shadow: none; margin-top: 10px; }
+    .back { display: inline-block; color: var(--muted); font-size: 14px; padding: 8px 4px; }
+
+    .choice { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 2px solid var(--pink-line); border-radius: 18px; padding: 16px; margin-bottom: 10px; background: #fff; }
+    .choice.on { border-color: var(--pink); background: var(--pink-soft); }
+    .choice .grow { flex: 1; min-width: 0; }
+    .choice b { display: block; font-size: 16.5px; font-weight: 600; }
+    .choice small { color: var(--muted); font-size: 13.5px; }
+    .region-emoji { font-size: 30px; }
+    .pill { flex: none; background: var(--pink-soft); color: var(--pink-dark); border-radius: 10px; padding: 6px 10px; font-size: 13px; font-weight: 600; }
+    .pill.solid { background: var(--pink); color: #fff; }
+    .check { flex: none; width: 24px; height: 24px; border: 2px solid var(--pink-line); border-radius: 7px; display: grid; place-items: center; background: #fff; }
+    .choice.on .check { border-color: var(--pink); }
+    .choice.on .check::after { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--pink); }
+    .choice.off { opacity: 1; }
+    .choice.off .check { visibility: hidden; }
+    .all { color: var(--muted); font-size: 14px; padding: 6px 2px 12px; }
+    .all.on { color: var(--pink); font-weight: 600; }
+    .empty { text-align: center; color: var(--muted); padding: 22px 8px; background: #fff7fb; border-radius: 16px; }
+
+    table.kv { width: 100%; border-collapse: collapse; margin-top: 14px; }
+    table.kv td { padding: 13px 0; border-bottom: 1px dashed var(--pink-line); vertical-align: middle; }
+    table.kv td:first-child { color: var(--muted); width: 96px; }
+    .mapbtn { display: inline-block; background: var(--pink-soft); color: var(--pink-dark); border-radius: 10px; padding: 5px 9px; font-size: 13px; font-weight: 600; margin-left: 4px; }
+
+    .driver-hit { display: flex; align-items: center; gap: 12px; background: var(--pink-soft); border-radius: 18px; padding: 16px; margin-top: 18px; text-align: left; }
+    .driver-hit .grow { flex: 1; }
+    .driver-hit b { color: var(--pink-dark); font-size: 17px; font-weight: 700; }
+    .driver-hit small { display: block; color: var(--muted); }
+    .call { flex: none; background: var(--pink); color: #fff; border-radius: 12px; padding: 9px 13px; font-weight: 700; font-size: 14px; }
+    .contact { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px dashed var(--pink-line); }
+    .contact:last-child { border-bottom: 0; }
+    .contact b { color: var(--pink-dark); font-weight: 700; }
+    .contact small { display: block; color: var(--muted); font-size: 13px; }
+
+    .note { background: #fff7fb; border-radius: 14px; padding: 12px 14px; color: var(--muted); font-size: 14px; margin-top: 14px; }
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--pink-line); border-top-color: var(--pink); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 설정 시트 */
+    .overlay { position: fixed; inset: 0; background: rgba(42,15,31,.35); z-index: 20; display: none; }
+    .overlay.show { display: block; }
+    .sheet { position: fixed; left: 0; right: 0; bottom: 0; top: 8vh; max-width: 480px; margin: 0 auto; background: var(--bg); border-radius: 26px 26px 0 0; z-index: 21; transform: translateY(105%); transition: transform .28s ease; display: flex; flex-direction: column; }
+    .sheet.show { transform: none; }
+    .sheet-head { display: flex; align-items: center; gap: 10px; padding: 16px 16px 10px; }
+    .sheet-head img { width: 44px; height: 44px; }
+    .sheet-head b { flex: 1; font-size: 19px; }
+    .x { width: 44px; height: 44px; border-radius: 14px; background: #fff; font-size: 22px; }
+    .tabs { display: flex; gap: 6px; background: var(--pink-soft); border-radius: 16px; padding: 5px; margin: 0 16px 14px; }
+    .tabs button { flex: 1; padding: 11px 6px; border-radius: 12px; color: var(--muted); font-size: 14.5px; }
+    .tabs button.on { background: var(--pink); color: #fff; font-weight: 600; }
+    .sheet-body { flex: 1; overflow-y: auto; padding: 0 16px calc(24px + env(safe-area-inset-bottom)); }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip { border: 2px solid var(--pink-line); background: #fff7fb; border-radius: 12px; padding: 9px 16px; }
+    .chip.on { border-color: var(--pink); background: var(--pink); color: #fff; font-weight: 600; }
+    .req { border: 2px solid var(--pink-line); background: #fff; border-radius: 18px; padding: 14px; margin-bottom: 10px; }
+    .req .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .req .top small { color: var(--muted); }
+    .req p { margin: 2px 0; font-size: 14px; }
+    .req .act { display: flex; gap: 8px; margin-top: 10px; }
+    .req .act button { flex: 1; padding: 10px; border-radius: 12px; font-weight: 600; background: var(--pink-soft); color: var(--pink-dark); }
+    .req .act button.yes { background: var(--pink); color: #fff; }
+    .badge { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 8px; background: var(--pink-soft); color: var(--pink-dark); }
+    .badge.accepted { background: var(--pink); color: #fff; }
+    .badge.rejected, .badge.canceled, .badge.expired { background: #eee3e8; color: #8b6b7a; }
+    .section-t { font-weight: 700; margin: 16px 2px 10px; color: var(--muted); font-size: 14px; }
+
+    /* 미리보기용 텔레그램 알림 */
+    .tg-pop { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translate(-50%, 140%); width: min(360px, calc(100% - 32px)); background: #dcebf6; border-radius: 18px; overflow: hidden; z-index: 30; box-shadow: 0 12px 40px rgba(0,0,0,.22); transition: transform .3s ease; }
+    .tg-pop.show { transform: translate(-50%, 0); }
+    .tg-pop .h { background: var(--blue); color: #fff; display: flex; align-items: center; gap: 8px; padding: 11px 14px; font-size: 14px; }
+    .tg-pop .h b { flex: 1; }
+    .tg-pop .h small { opacity: .85; font-size: 12px; }
+    .tg-pop .m { background: #fff; margin: 10px; border-radius: 12px; padding: 12px 14px; font-size: 14px; white-space: pre-line; }
+    .tg-pop .k { display: flex; gap: 6px; padding: 0 10px 10px; }
+    .tg-pop .k button { flex: 1; background: #fff; border-radius: 10px; padding: 10px; color: var(--blue); font-weight: 600; }
+
+    .toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--dark); color: #fff; padding: 12px 18px; border-radius: 14px; z-index: 40; width: max-content; max-width: calc(100% - 48px); font-size: 14.5px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+<div id="previewBar" class="preview-bar" hidden>미리보기 화면이에요 · 실제로 저장되거나 알림이 가지 않아요</div>
+
+<div class="wrap">
+  <header>
+    <img src="tiger.svg" alt="" />
+    <div class="t"><b>타! 이거!</b><small id="regionsLabel">픽업 신청</small></div>
+    <button class="gear" data-act="openSettings" aria-label="설정">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2a0f1f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+  <main id="view"></main>
+</div>
+
+<div id="overlay" class="overlay" data-act="closeSettings"></div>
+<div id="sheet" class="sheet" role="dialog" aria-label="설정">
+  <div class="sheet-head">
+    <img src="tiger.svg" alt="" /><b>설정</b>
+    <button class="x" data-act="closeSettings" aria-label="닫기">×</button>
+  </div>
+  <div class="tabs">
+    <button data-act="tab" data-tab="car">차량 등록</button>
+    <button data-act="tab" data-tab="list">픽업 요청 목록</button>
+  </div>
+  <div id="sheetBody" class="sheet-body"></div>
+</div>
+
+<div id="tgPop" class="tg-pop"></div>
+<div id="toast" class="toast"></div>
+
+<script>
+// ===================== 설정 =====================
+// apps-script.gs 를 배포하고 받은 웹 앱 URL(…/exec)을 넣으세요.
+// 비워 두거나 텔레그램 밖에서 열면 "미리보기" 로 동작합니다 (저장·알림 없음).
+const API_URL = "https://script.google.com/macros/s/AKfycbwfvsbg1TNDp_VSrlC6wwubOnODIO1wPt8HGowXReJVFRgMe3h0sMBe5s9PcF-46RvTaw/exec";
+const POLL_MS = 4000;
+
+const ETIQUETTE = [
+  ["약속 시간 5분 전에 나와 주세요", "운전자는 정해진 시간에 출발해요. 늦으면 미리 연락해 주세요."],
+  ["안전벨트는 꼭 매 주세요", "뒷좌석도 예외 없어요."],
+  ["차 안에서 음식은 삼가 주세요", "냄새와 얼룩은 운전자에게 큰 부담이에요."],
+  ["통화와 대화는 작은 목소리로", "운전에 집중할 수 있게 도와주세요."],
+  ["운전자에게 감사 인사를 해 주세요", "호의는 당연한 것이 아니에요. 작은 감사의 표현으로 커피 한 잔 정도 선물은 어떠세요?"],
+  ["내릴 때 소지품과 쓰레기를 챙겨 주세요", "다음 사람을 위한 작은 배려예요."],
+];
+
+// ===================== 텔레그램 =====================
+const tg = window.Telegram && window.Telegram.WebApp;
+const IN_TG = !!(tg && tg.initData);
+const PREVIEW = !API_URL || !IN_TG;
+if (tg) {
+  tg.ready(); tg.expand();
+  try { tg.setHeaderColor("#fff0f6"); tg.setBackgroundColor("#fff0f6"); } catch (_) {}
+  tg.BackButton.onClick(goBack);
+}
+document.getElementById("previewBar").hidden = !PREVIEW;
+
+// ===================== 상태 =====================
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem("ride." + k); return v ? JSON.parse(v) : d; } catch (_) { return d; } },
+  set(k, v) { try { v == null ? localStorage.removeItem("ride." + k) : localStorage.setItem("ride." + k, JSON.stringify(v)); } catch (_) {} },
+};
+const S = {
+  step: "etiquette",          // etiquette → region → applicant → spot → drivers → result
+  regions: [], me: null,
+  region: null, spot: null,
+  applicant: LS.get("applicant", { name: "", phone: "", purpose: "" }),
+  drivers: [], selected: new Set(), loadingDrivers: false,
+  request: null, sending: false,
+  tab: "car", myList: null, editRegion: null,
+};
+let pollTimer = null;
+
+// ===================== 서버 / 미리보기 =====================
+async function api(action, data = {}) {
+  if (PREVIEW) return mock(action, data);
+  const res = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(Object.assign({ action, initData: tg.initData }, data)),
+  });
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || "잠시 후 다시 시도해 주세요.");
+  return j;
+}
+
+const M = {
+  regions: [
+    { name: "동해", spots: [
+      { name: "천곡시내 (맥도날드)", area: "천곡동", map: mapUrl("동해 천곡 맥도날드") },
+      { name: "동해역", area: "송정동", map: mapUrl("동해역") },
+      { name: "묵호역", area: "묵호동", map: mapUrl("묵호역") },
+    ] },
+    { name: "삼척", spots: [
+      { name: "삼척종합버스터미널", area: "교동", map: mapUrl("삼척종합버스터미널") },
+      { name: "삼척시청", area: "남양동", map: mapUrl("삼척시청") },
+    ] },
+  ],
+  drivers: [
+    { id: "d1", name: "김운전", car: "12가 3456", phone: "010-1234-5678", region: "동해", home: "동해시 천곡동", linked: true },
+    { id: "d2", name: "박운전", car: "34나 5678", phone: "010-2345-6789", region: "동해", home: "동해시 천곡동", linked: true },
+    { id: "d3", name: "정천곡", car: "78라 1234", phone: "010-3456-7890", region: "동해", home: "동해시 천곡동", linked: false },
+    { id: "d4", name: "이삼척", car: "56다 7788", phone: "010-4567-8901", region: "삼척", home: "삼척시 교동", linked: true },
+  ],
+  me: null, requests: [],
+};
+function wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
+async function mock(action, d) {
+  await wait(250);
+  const view = (r) => {
+    const v = JSON.parse(JSON.stringify(r));
+    if (v.status === "accepted") {
+      v.driver = M.drivers.find((x) => x.id === r.acceptedBy);
+      v.areaDrivers = M.drivers.filter((x) => x.id !== r.acceptedBy && x.home.includes(r.spot.area));
+    }
+    return v;
+  };
+  switch (action) {
+    case "config": return { ok: true, regions: M.regions, me: M.me };
+    case "drivers": return { ok: true, drivers: M.drivers.filter((x) => x.region === d.region && x !== M.me).sort((a, b) => b.linked - a.linked) };
+    case "create": {
+      const spot = M.regions.find((r) => r.name === d.region).spots.find((s) => s.name === d.spot);
+      const r = { id: "p" + Date.now(), time: nowText(), status: "waiting", region: d.region, spot, applicant: d.applicant,
+        targets: d.driverIds, sentCount: d.driverIds.length, rejectedCount: 0, rejected: [], role: "mine" };
+      M.requests.unshift(r);
+      setTimeout(() => showMockTelegram(r), 1400);
+      return { ok: true, id: r.id };
+    }
+    case "status": case "cancel": {
+      const r = M.requests.find((x) => x.id === d.id);
+      if (!r) throw new Error("요청을 찾을 수 없어요.");
+      if (action === "cancel" && r.status === "waiting") r.status = "canceled";
+      return { ok: true, request: view(r) };
+    }
+    case "respond": {
+      const r = M.requests.find((x) => x.id === d.id);
+      if (r.status !== "waiting") throw new Error("이미 마감된 요청이에요.");
+      if (d.accept) { r.status = "accepted"; r.acceptedBy = d.driverId; }
+      else { r.rejected.push(d.driverId); r.rejectedCount = r.rejected.length; if (r.rejected.length >= r.targets.length) r.status = "rejected"; }
+      return { ok: true, request: view(r) };
+    }
+    case "saveDriver": {
+      const v = Object.assign({ id: "me", linked: true }, d.driver);
+      if (M.me) Object.assign(M.me, v); else { M.me = v; M.drivers.push(v); }
+      return { ok: true, me: M.me, canNotify: true };
+    }
+    case "deleteDriver": M.drivers = M.drivers.filter((x) => x !== M.me); M.me = null; return { ok: true };
+    case "myRequests": return { ok: true, requests: M.requests.map(view) };
+  }
+}
+
+// 미리보기: 운전자 쪽 텔레그램 알림이 어떻게 보이는지 보여 준다.
+function showMockTelegram(r) {
+  if (r.status !== "waiting") return;
+  const id = r.targets.find((t) => !r.rejected.includes(t));
+  const drv = M.drivers.find((x) => x.id === id);
+  if (!drv) return;
+  const pop = document.getElementById("tgPop");
+  pop.innerHTML = `
+    <div class="h"><b>🐯 타! 이거! 봇</b><small>${esc(drv.name)}님 텔레그램 (미리보기)</small><button data-act="tgClose" style="color:#fff;font-size:20px;padding:0 4px">×</button></div>
+    <div class="m"><b>🐯 새 픽업 요청</b>
+
+👤 ${esc(r.applicant.name)}
+📍 ${esc(r.region)} · ${esc(r.spot.name)}
+📝 ${esc(r.applicant.purpose)}
+🕒 ${esc(r.time)}
+
+아래 버튼으로 수락 또는 거절해 주세요.</div>
+    <div class="k"><button data-act="tgAnswer" data-yes="1" data-id="${r.id}" data-driver="${drv.id}">✅ 수락</button><button data-act="tgAnswer" data-id="${r.id}" data-driver="${drv.id}">❌ 거절</button></div>`;
+  pop.classList.add("show");
+}
+
+// ===================== 화면 =====================
+const $view = document.getElementById("view");
+const STEPS = ["region", "applicant", "spot", "drivers"];
+
+function render() {
+  const fn = { etiquette: vEtiquette, region: vRegion, applicant: vApplicant, spot: vSpot, drivers: vDrivers, result: vResult, loading: vLoading }[S.step];
+  $view.innerHTML = fn();
+  if (tg) S.step === "etiquette" || S.step === "result" || S.step === "loading" ? tg.BackButton.hide() : tg.BackButton.show();
+  window.scrollTo(0, 0);
+}
+
+function bars() {
+  const i = STEPS.indexOf(S.step);
+  return `<div class="bars">${STEPS.map((_, j) => `<i class="${j <= i ? "on" : ""}"></i>`).join("")}</div>`;
+}
+
+function vLoading() {
+  return `<div class="card center"><img class="hero bounce" src="tiger.svg" alt=""><p class="sub"><span class="spinner"></span>불러오는 중…</p></div>`;
+}
+
+function vEtiquette() {
+  return `<div class="card">
+    <div class="bubble-row"><img src="tiger.svg" alt=""><div class="bubble">타기 전에<br>꼭 읽어 주세요</div></div>
+    <h1>차량 탑승 예의예절</h1>
+    <p class="sub">모두가 기분 좋게 타고 내리기 위한 약속이에요.</p>
+    <ol class="rules">${ETIQUETTE.map((r, i) => `<li><span class="n">${i + 1}</span><div><b>${r[0]}</b><span>${r[1]}</span></div></li>`).join("")}</ol>
+    <button class="btn" data-act="agree">네, 꼭 지킬게요</button>
+  </div>`;
+}
+
+function vRegion() {
+  if (!S.regions.length) return `<div class="card"><h1>어느 지역에서 타세요?</h1><div class="empty">등록된 픽업 위치가 없어요.<br>관리자에게 알려 주세요.</div></div>`;
+  return `${bars()}<div class="card">
+    <h1>어느 지역에서 타세요?</h1>
+    <p class="sub">타는 곳이 있는 지역을 골라 주세요.</p>
+    ${S.regions.map((r) => `<button class="choice${S.region === r.name ? " on" : ""}" data-act="region" data-v="${esc(r.name)}">
+      <span class="region-emoji">🚗</span><span class="grow"><b>${esc(r.name)}</b><small>픽업 위치 ${r.spots.length}곳</small></span><span class="pill">선택</span></button>`).join("")}
+  </div>
+  <button class="back" data-act="to" data-v="etiquette">← 예의예절 다시 보기</button>`;
+}
+
+function vApplicant() {
+  const a = S.applicant;
+  return `${bars()}<div class="card">
+    <h1>신청자 정보를 적어 주세요</h1>
+    <p class="sub">${esc(S.region)} · 운전자가 누가 타는지 알 수 있게 적어 주세요.</p>
+    <form id="applicantForm" autocomplete="on">
+      <label class="f" for="aName">이름</label>
+      <input class="input" id="aName" name="name" value="${esc(a.name)}" maxlength="20" placeholder="홍길동" required>
+      <label class="f" for="aPhone">연락처</label>
+      <input class="input" id="aPhone" name="phone" value="${esc(a.phone)}" inputmode="tel" maxlength="13" placeholder="010-0000-0000" required>
+      <label class="f" for="aPurpose">이동 목적</label>
+      <textarea class="input" id="aPurpose" name="purpose" maxlength="100" placeholder="예) 주일 예배" required>${esc(a.purpose)}</textarea>
+      <button class="btn" type="submit">확인</button>
+    </form>
+  </div>
+  <button class="back" data-act="to" data-v="region">← 지역 다시 고르기</button>`;
+}
+
+function vSpot() {
+  const r = S.regions.find((x) => x.name === S.region);
+  return `${bars()}<div class="card">
+    <h1>어디서 타세요?</h1>
+    <p class="sub">${esc(S.region)} · 픽업 위치를 골라 주세요.</p>
+    ${r.spots.map((s) => `<div class="choice${S.spot && S.spot.name === s.name ? " on" : ""}" role="button" tabindex="0" data-act="spot" data-v="${esc(s.name)}">
+      <span class="grow"><b>${esc(s.name)}</b><small>${esc(s.area || S.region)}</small></span>
+      <a class="pill" href="${esc(s.map)}" data-act="link" target="_blank" rel="noopener">구글맵</a></div>`).join("")}
+  </div>
+  <button class="back" data-act="to" data-v="applicant">← 신청자 정보 다시 적기</button>`;
+}
+
+function vDrivers() {
+  const linked = S.drivers.filter((d) => d.linked);
+  const n = S.selected.size;
+  let list;
+  if (S.loadingDrivers) list = `<div class="empty"><span class="spinner"></span>운전자를 불러오는 중…</div>`;
+  else if (!S.drivers.length) list = `<div class="empty">${esc(S.region)}에 등록된 운전자가 아직 없어요.<br>운전자는 오른쪽 위 ⚙️ 에서 차량을 등록할 수 있어요.</div>`;
+  else list = `${linked.length ? `<button class="all${n && n === linked.length ? " on" : ""}" data-act="all">${n && n === linked.length ? "✓ " : ""}전체 선택</button>` : ""}
+    ${S.drivers.map((d) => d.linked
+      ? `<button class="choice${S.selected.has(d.id) ? " on" : ""}" data-act="pick" data-v="${esc(d.id)}">
+          <span class="check"></span><span class="grow"><b>${esc(d.name)}</b><small>${esc(d.car)} · ${esc(d.home)} · ${esc(d.phone)}</small></span><span class="pill">텔레그램</span></button>`
+      : `<div class="choice off"><span class="check"></span><span class="grow"><b>${esc(d.name)}</b><small>${esc(d.car)} · 텔레그램 미연결 · 전화로 연락해 주세요</small></span><a class="pill" href="tel:${esc(d.phone)}">전화</a></div>`).join("")}`;
+  return `${bars()}<div class="card">
+    <h1>누구에게 부탁할까요?</h1>
+    <p class="sub">${esc(S.spot.name)} · 알림 보낼 운전자를 골라 주세요. 여러 명 골라도 돼요.</p>
+    ${list}
+    <button class="btn" data-act="send" ${!n || S.sending ? "disabled" : ""}>${S.sending ? '<span class="spinner"></span>보내는 중…' : n ? `선택한 ${n}명에게 요청 보내기` : "운전자를 골라 주세요"}</button>
+  </div>
+  <button class="back" data-act="to" data-v="spot">← 픽업 위치 다시 고르기</button>`;
+}
+
+function detailRows(r) {
+  return `<table class="kv">
+    <tr><td>지역</td><td>${esc(r.region)}</td></tr>
+    <tr><td>픽업 위치</td><td>${esc(r.spot.name)} · <a class="mapbtn" href="${esc(r.spot.map)}" data-act="link" target="_blank" rel="noopener">구글맵</a></td></tr>
+    <tr><td>신청자</td><td>${esc(r.applicant.name)}${r.applicant.phone ? " · " + esc(r.applicant.phone) : ""}</td></tr>
+    <tr><td>이동 목적</td><td>${esc(r.applicant.purpose)}</td></tr>
+  </table>`;
+}
+
+function vResult() {
+  const r = S.request;
+  if (r.status === "waiting") {
+    const left = r.sentCount - r.rejectedCount;
+    return `<div class="card center">
+      <img class="hero bounce" src="tiger.svg" alt="">
+      <h1>운전자 응답을 기다리는 중…</h1>
+      <p class="sub">고른 운전자 ${r.sentCount}명에게 텔레그램 알림을 보냈어요. 수락하면 이 화면에 바로 떠요.</p>
+      <div style="text-align:left">${detailRows(r)}</div>
+      ${r.rejectedCount ? `<div class="note">${r.rejectedCount}명은 이번에 어렵다고 했어요. ${left}명의 응답을 기다리고 있어요.</div>` : ""}
+      <button class="btn ghost" data-act="cancel">요청 취소하기</button>
+    </div>`;
+  }
+  if (r.status === "accepted") {
+    const d = r.driver || {};
+    const area = r.areaDrivers || [];
+    return `<div class="card center">
+      <img class="hero" src="tiger.svg" alt="">
+      <h1>운전자가 수락했어요!</h1>
+      <p class="sub">아래 운전자에게 연락해 시간을 맞춰 주세요.</p>
+      <div class="driver-hit"><div class="grow"><b>${esc(d.name)} 님</b><small>${esc(d.car)} · ${esc(d.phone)}</small></div><a class="call" href="tel:${esc(d.phone)}">전화</a></div>
+      <div style="text-align:left">${detailRows(r)}</div>
+    </div>
+    ${area.length ? `<div class="card">
+      <h2>${esc(r.spot.area)} 차량소지자 연락처</h2>
+      <p class="sub">${esc(r.spot.area)}에 사는 운전자예요. 일정이 바뀌면 직접 연락해 픽업을 부탁해 보세요.</p>
+      ${area.map((x) => `<div class="contact"><div><b>${esc(x.name)} ${esc(x.phone)}</b><small>${esc(x.car)} · ${esc(x.home)}</small></div><a class="call" href="tel:${esc(x.phone)}">전화</a></div>`).join("")}
+    </div>` : ""}
+    <button class="btn plain" data-act="restart">처음으로</button>`;
+  }
+  const msg = {
+    rejected: ["이번에는 어렵대요", "고른 운전자 모두 이번에는 어렵다고 했어요. 다른 운전자에게 부탁해 볼까요?"],
+    canceled: ["요청을 취소했어요", "필요하면 언제든 다시 신청해 주세요."],
+    expired: ["응답이 없어 마감됐어요", "시간 안에 수락한 운전자가 없었어요. 다른 운전자에게 부탁하거나 전화로 연락해 보세요."],
+  }[r.status];
+  return `<div class="card center">
+    <img class="hero" src="tiger.svg" alt="" style="filter:grayscale(.4)">
+    <h1>${msg[0]}</h1>
+    <p class="sub">${msg[1]}</p>
+    <div style="text-align:left">${detailRows(r)}</div>
+    ${r.status !== "canceled" ? `<button class="btn" data-act="retry">다른 운전자 고르기</button>` : ""}
+    <button class="btn plain" data-act="restart">처음으로</button>
+  </div>`;
+}
+
+// ===================== 동작 =====================
+function go(step) { S.step = step; render(); }
+
+function goBack() {
+  if (document.getElementById("sheet").classList.contains("show")) return closeSettings();
+  const back = { region: "etiquette", applicant: "region", spot: "applicant", drivers: "spot" }[S.step];
+  if (back) go(back);
+}
+
+async function loadDrivers() {
+  S.loadingDrivers = true; S.drivers = []; S.selected = new Set(); render();
+  try {
+    const j = await api("drivers", { region: S.region });
+    S.drivers = j.drivers;
+  } catch (e) { toast(e.message); }
+  S.loadingDrivers = false;
+  if (S.step === "drivers") render();
+}
+
+async function sendRequest() {
+  if (!S.selected.size || S.sending) return;
+  S.sending = true; render();
+  try {
+    const j = await api("create", { region: S.region, spot: S.spot.name, applicant: S.applicant, driverIds: [...S.selected] });
+    LS.set("lastRequest", { id: j.id, at: Date.now() });
+    haptic("success");
+    await refreshStatus(j.id);
+    go("result");
+    startPolling();
+  } catch (e) { toast(e.message); haptic("error"); }
+  S.sending = false;
+  if (S.step === "drivers") render();
+}
+
+async function refreshStatus(id) {
+  const prev = S.request && S.request.status;
+  const j = await api("status", { id });
+  S.request = j.request;
+  if (prev === "waiting" && j.request.status === "accepted") { toast("운전자가 수락했어요! 타! 이거!"); haptic("success"); }
+  if (j.request.status !== "waiting") { stopPolling(); hideTgPop(); }
+  return j.request;
+}
+
+function startPolling() {
+  stopPolling();
+  pollTimer = setInterval(async () => {
+    if (!S.request || S.request.status !== "waiting") return stopPolling();
+    const before = JSON.stringify(S.request);
+    try { await refreshStatus(S.request.id); } catch (_) { return; }
+    if (S.step === "result" && JSON.stringify(S.request) !== before) render();
+  }, PREVIEW ? 800 : POLL_MS);
+}
+function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
+
+function restart() {
+  stopPolling(); hideTgPop();
+  LS.set("lastRequest", null);
+  S.request = null; S.spot = null; S.selected = new Set();
+  go(S.regions.length === 1 ? "applicant" : "region");
+}
+
+// ----- 설정 시트 -----
+function openSettings() {
+  document.getElementById("overlay").classList.add("show");
+  document.getElementById("sheet").classList.add("show");
+  if (tg) tg.BackButton.show();
+  renderSheet();
+}
+function closeSettings() {
+  document.getElementById("overlay").classList.remove("show");
+  document.getElementById("sheet").classList.remove("show");
+  render();
+}
+
+function renderSheet() {
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === S.tab));
+  const body = document.getElementById("sheetBody");
+  body.innerHTML = S.tab === "car" ? vCarForm() : vMyList();
+  if (S.tab === "list" && S.myList === null) loadMyList();
+}
+
+function vCarForm() {
+  const m = S.me || {};
+  if (S.editRegion === null) S.editRegion = m.region || (S.regions[0] && S.regions[0].name) || "";
+  return `<div class="card">
+    <h2>${S.me ? "내 정보 수정" : "운전자로 차량 등록"}</h2>
+    <p class="sub">${S.me ? "잘못 적은 곳을 고치고 저장을 눌러 주세요." : "등록하면 같은 지역 신청자가 나에게 픽업을 부탁할 수 있고, 요청이 오면 텔레그램으로 알려 드려요."}</p>
+    <form id="carForm">
+      <label class="f" for="cName">이름</label>
+      <input class="input" id="cName" name="name" value="${esc(m.name || "")}" maxlength="20" placeholder="김운전" required>
+      <label class="f" for="cCar">차량번호</label>
+      <input class="input" id="cCar" name="car" value="${esc(m.car || "")}" maxlength="20" placeholder="12가 3456" required>
+      <label class="f" for="cPhone">운전자 연락처</label>
+      <input class="input" id="cPhone" name="phone" value="${esc(m.phone || "")}" inputmode="tel" maxlength="13" placeholder="010-0000-0000" required>
+      <label class="f">지역</label>
+      <div class="chips">${S.regions.map((r) => `<button type="button" class="chip${S.editRegion === r.name ? " on" : ""}" data-act="editRegion" data-v="${esc(r.name)}">${esc(r.name)}</button>`).join("")}</div>
+      <label class="f" for="cHome">거주지</label>
+      <input class="input" id="cHome" name="home" value="${esc(m.home || "")}" maxlength="40" placeholder="동해시 천곡동" required>
+      <button class="btn" type="submit">${S.me ? "저장" : "차량 등록하기"}</button>
+      ${S.me ? `<button class="btn ghost" type="button" data-act="deleteCar">등록 삭제</button>` : ""}
+    </form>
+  </div>`;
+}
+
+function vMyList() {
+  if (S.myList === null) return `<div class="empty"><span class="spinner"></span>불러오는 중…</div>`;
+  const mine = S.myList.filter((r) => r.role === "mine");
+  const incoming = S.myList.filter((r) => r.role === "incoming");
+  const label = { waiting: "대기 중", accepted: "수락", rejected: "거절", canceled: "취소", expired: "마감" };
+  const item = (r) => `<div class="req">
+    <div class="top"><span class="badge ${r.status}">${label[r.status]}</span><small>${esc(r.time)}</small></div>
+    <p><b>${esc(r.region)} · ${esc(r.spot.name)}</b></p>
+    <p>${r.role === "mine" ? (r.driver ? `🚗 ${esc(r.driver.name)} · ${esc(r.driver.phone)}` : `운전자 ${r.sentCount}명에게 보냄`) : `👤 ${esc(r.applicant.name)}${r.applicant.phone ? " · " + esc(r.applicant.phone) : ""}`}</p>
+    <p style="color:var(--muted)">📝 ${esc(r.applicant.purpose)}</p>
+    ${r.role === "incoming" && r.status === "waiting" && !r.myResponse ? `<div class="act"><button class="yes" data-act="respond" data-yes="1" data-id="${r.id}">✅ 수락</button><button data-act="respond" data-id="${r.id}">❌ 거절</button></div>` : ""}
+    ${r.role === "incoming" && r.myResponse === "rejected" && r.status === "waiting" ? `<p style="color:var(--muted)">거절했어요</p>` : ""}
+    ${r.role === "mine" && r.status === "waiting" ? `<div class="act"><button data-act="openRequest" data-id="${r.id}">진행 상황 보기</button></div>` : ""}
+  </div>`;
+  if (!mine.length && !incoming.length) return `<div class="empty">아직 픽업 요청이 없어요.</div>`;
+  return `${incoming.length ? `<div class="section-t">나에게 온 요청</div>${incoming.map(item).join("")}` : ""}
+    ${mine.length ? `<div class="section-t">내가 한 신청</div>${mine.map(item).join("")}` : ""}`;
+}
+
+async function loadMyList() {
+  try { S.myList = (await api("myRequests")).requests; }
+  catch (e) { S.myList = []; toast(e.message); }
+  if (S.tab === "list") renderSheet();
+}
+
+async function saveCar(form) {
+  const v = Object.fromEntries(new FormData(form));
+  v.region = S.editRegion;
+  if (!v.region) return toast("지역을 골라 주세요.");
+  if (phoneDigits(v.phone).length < 9) return toast("연락처를 확인해 주세요.");
+  const btn = form.querySelector("button[type=submit]");
+  btn.disabled = true;
+  try {
+    await askWriteAccess();
+    const j = await api("saveDriver", { driver: v });
+    const isNew = !S.me;
+    S.me = j.me;
+    toast(j.canNotify === false ? "저장했어요. 봇에게 /start 를 보내야 알림을 받을 수 있어요." : isNew ? "차량이 등록됐어요. 타! 이거!" : "저장했어요.");
+    haptic("success");
+    renderSheet();
+  } catch (e) { toast(e.message); btn.disabled = false; }
+}
+
+function askWriteAccess() {
+  return new Promise((resolve) => {
+    if (!IN_TG || !tg.requestWriteAccess || !tg.isVersionAtLeast || !tg.isVersionAtLeast("6.9")) return resolve();
+    try { tg.requestWriteAccess(() => resolve()); } catch (_) { resolve(); }
+  });
+}
+
+function confirmBox(text) {
+  return new Promise((resolve) => {
+    if (IN_TG && tg.showConfirm && tg.isVersionAtLeast && tg.isVersionAtLeast("6.2")) tg.showConfirm(text, resolve);
+    else resolve(window.confirm(text));
+  });
+}
+
+// ===================== 이벤트 =====================
+document.addEventListener("click", async (ev) => {
+  const el = ev.target.closest("[data-act]");
+  if (!el) return;
+  const act = el.dataset.act, v = el.dataset.v;
+  switch (act) {
+    case "link":
+      ev.stopPropagation();
+      if (IN_TG) { ev.preventDefault(); tg.openLink(el.href); }
+      return;
+    case "agree": LS.set("agreed", Date.now()); return go(S.regions.length === 1 ? (S.region = S.regions[0].name, "applicant") : "region");
+    case "to": return go(v);
+    case "region":
+      if (S.region !== v) { S.spot = null; }
+      S.region = v; return go("applicant");
+    case "spot":
+      S.spot = S.regions.find((r) => r.name === S.region).spots.find((s) => s.name === v);
+      go("drivers"); return loadDrivers();
+    case "pick":
+      S.selected.has(v) ? S.selected.delete(v) : S.selected.add(v);
+      haptic("select"); return render();
+    case "all": {
+      const linked = S.drivers.filter((d) => d.linked);
+      S.selected = S.selected.size === linked.length ? new Set() : new Set(linked.map((d) => d.id));
+      return render();
+    }
+    case "send": return sendRequest();
+    case "cancel":
+      if (!(await confirmBox("픽업 요청을 취소할까요?"))) return;
+      try { S.request = (await api("cancel", { id: S.request.id })).request; stopPolling(); hideTgPop(); render(); }
+      catch (e) { toast(e.message); }
+      return;
+    case "retry":
+      stopPolling(); LS.set("lastRequest", null);
+      S.region = S.request.region; S.spot = S.request.spot; S.request = null;
+      go("drivers"); return loadDrivers();
+    case "restart": return restart();
+
+    case "openSettings": return openSettings();
+    case "closeSettings": return closeSettings();
+    case "tab": S.tab = el.dataset.tab; if (S.tab === "list") S.myList = null; return renderSheet();
+    case "editRegion": S.editRegion = v; return renderSheet();
+    case "deleteCar":
+      if (!(await confirmBox("차량 등록을 삭제할까요? 더 이상 픽업 요청 알림을 받지 않아요."))) return;
+      try { await api("deleteDriver"); S.me = null; S.editRegion = null; toast("등록을 삭제했어요."); renderSheet(); }
+      catch (e) { toast(e.message); }
+      return;
+    case "respond":
+      try {
+        await api("respond", { id: el.dataset.id, accept: !!el.dataset.yes, driverId: S.me && S.me.id });
+        toast(el.dataset.yes ? "수락했어요! 신청자에게 연락해 주세요." : "거절했어요.");
+        S.myList = null; renderSheet();
+      } catch (e) { toast(e.message); S.myList = null; renderSheet(); }
+      return;
+    case "openRequest":
+      try { await refreshStatus(el.dataset.id); LS.set("lastRequest", { id: el.dataset.id, at: Date.now() }); closeSettings(); go("result"); startPolling(); }
+      catch (e) { toast(e.message); }
+      return;
+
+    case "tgClose": return hideTgPop();
+    case "tgAnswer":
+      hideTgPop();
+      try {
+        await api("respond", { id: el.dataset.id, accept: !!el.dataset.yes, driverId: el.dataset.driver });
+        if (!el.dataset.yes) setTimeout(() => showMockTelegram(M.requests.find((r) => r.id === el.dataset.id)), 900);
+      } catch (e) { toast(e.message); }
+      return;
+  }
+});
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && ev.target.matches("[role=button][data-act]")) ev.target.click();
+});
+
+document.addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const form = ev.target;
+  if (form.id === "applicantForm") {
+    const v = Object.fromEntries(new FormData(form));
+    v.name = v.name.trim(); v.purpose = v.purpose.trim(); v.phone = formatPhone(v.phone);
+    if (!v.name || !v.purpose) return toast("빈 칸을 채워 주세요.");
+    if (phoneDigits(v.phone).length < 9) return toast("연락처를 확인해 주세요.");
+    S.applicant = v; LS.set("applicant", v);
+    return go("spot");
+  }
+  if (form.id === "carForm") return saveCar(form);
+});
+
+document.addEventListener("input", (ev) => {
+  if (ev.target.inputMode === "tel") ev.target.value = formatPhone(ev.target.value);
+});
+
+// ===================== 도우미 =====================
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function mapUrl(q) { return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q); }
+function phoneDigits(s) { return String(s || "").replace(/\D/g, ""); }
+function formatPhone(s) {
+  const d = phoneDigits(s).slice(0, 11);
+  if (d.length < 4) return d;
+  if (d.length < 8) return d.replace(/(\d{3})(\d+)/, "$1-$2");
+  return d.length === 11 ? d.replace(/(\d{3})(\d{4})(\d{4})/, "$1-$2-$3") : d.replace(/(\d{3})(\d{3})(\d+)/, "$1-$2-$3");
+}
+function nowText() {
+  const d = new Date(), p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+let toastTimer;
+function toast(text) {
+  const t = document.getElementById("toast");
+  t.textContent = text; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+function hideTgPop() { document.getElementById("tgPop").classList.remove("show"); }
+function haptic(kind) {
+  if (!IN_TG || !tg.HapticFeedback) return;
+  try {
+    if (kind === "select") tg.HapticFeedback.selectionChanged();
+    else tg.HapticFeedback.notificationOccurred(kind);
+  } catch (_) {}
+}
+
+// ===================== 시작 =====================
+(async function init() {
+  S.step = "loading"; render();
+  try {
+    const j = await api("config");
+    S.regions = j.regions || []; S.me = j.me || null;
+  } catch (e) { toast(e.message); }
+  document.getElementById("regionsLabel").textContent = S.regions.map((r) => r.name).join(" · ") || "픽업 신청";
+
+  // 기다리던 요청이 있으면 (12시간 안) 그 화면으로 돌아간다.
+  const last = LS.get("lastRequest");
+  if (last && Date.now() - last.at < 12 * 3600e3) {
+    try {
+      const r = await refreshStatus(last.id);
+      if (r.status === "waiting" || r.status === "accepted") { go("result"); if (r.status === "waiting") startPolling(); return; }
+    } catch (_) {}
+    LS.set("lastRequest", null);
+  }
+  go("etiquette");
+})();
+</script>
+</body>
+</html>

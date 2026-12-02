@@ -1,0 +1,548 @@
+/**
+ * 타! 이거! — 차량 픽업 신청 텔레그램 봇 + 미니앱 서버 (구글 Apps Script)
+ *
+ * 하는 일
+ *  - 미니앱(index.html)이 보내는 요청을 처리하고 구글 시트에 저장합니다.
+ *  - 고른 운전자에게 텔레그램 알림(✅ 수락 / ❌ 거절 버튼)을 보냅니다.
+ *  - 운전자가 수락하면 신청자에게 텔레그램으로 알려 주고, 미니앱 화면도 바로 바뀝니다.
+ *
+ * 설치 방법은 README.md 를 보세요.
+ * ⚠️ 봇 토큰을 넣은 이 파일은 GitHub 에 올리지 마세요. (Apps Script 편집기 안에만 두세요)
+ */
+
+// ----- 1. 기본 설정 (여기만 바꾸면 됩니다) -----------------------------
+
+// @BotFather 에게 받은 봇 토큰
+const BOT_TOKEN = '여기에_봇_토큰을_붙여넣으세요';
+
+// 배포 후 받은 웹 앱 URL (https://script.google.com/macros/s/.../exec)
+const WEB_APP_URL = '여기에_웹앱_URL을_붙여넣으세요';
+
+// 미니앱 주소 (GitHub Pages)
+const MINI_APP_URL = 'https://young-car.beommy.com/';
+
+// 텔레그램만 알림을 보낼 수 있도록 하는 비밀값. 영문·숫자로 아무렇게나 길게 바꿔 주세요.
+const HOOK_SECRET = 'change-me-to-a-long-random-string';
+
+// 운전자가 이 시간(분) 안에 아무도 수락하지 않으면 요청이 마감됩니다.
+const EXPIRE_MINUTES = 60;
+
+// (선택) 모든 요청 사본을 받을 관리자 채팅 ID. 봇에게 /id 를 보내면 알려줍니다. 비우면 보내지 않습니다.
+const ADMIN_CHAT_ID = '';
+
+// ----- 2. 아래는 수정하지 않아도 됩니다 ---------------------------------
+
+const TZ = 'Asia/Seoul';
+const SHEETS = {
+  drivers: { name: '운전자', headers: ['ID', '텔레그램ID', '이름', '차량번호', '연락처', '지역', '거주지', '등록일'] },
+  requests: {
+    name: '요청',
+    headers: ['ID', '신청시각', '지역', '픽업위치', '신청자', '연락처', '이동목적', '신청자텔레그램ID',
+      '보낸운전자', '거절한운전자', '상태', '수락운전자', '처리시각', '메시지'],
+  },
+  spots: { name: '픽업장소', headers: ['지역', '픽업위치', '동네', '지도링크'] },
+};
+// 처음 실행할 때 '픽업장소' 탭에 들어가는 예시입니다. 시트에서 마음대로 고치세요.
+const DEFAULT_SPOTS = [
+  ['동해', '천곡시내 (맥도날드)', '천곡동', ''],
+  ['동해', '동해역', '송정동', ''],
+  ['동해', '묵호역', '묵호동', ''],
+  ['삼척', '삼척종합버스터미널', '교동', ''],
+  ['삼척', '삼척시청', '남양동', ''],
+];
+const STATUS = { wait: '대기', accepted: '수락', rejected: '거절', canceled: '취소', expired: '만료' };
+
+// =====================================================================
+//  진입점
+// =====================================================================
+
+function doPost(e) {
+  let body;
+  try {
+    body = JSON.parse(e.postData.contents);
+  } catch (_) {
+    return json({ ok: false, error: 'bad request' });
+  }
+
+  // 텔레그램 알림(버튼 누름, /start 등)
+  if (body.update_id !== undefined) {
+    if ((e.parameter || {}).hook !== HOOK_SECRET) return json({ ok: false });
+    // 텔레그램은 응답이 늦으면 같은 이벤트를 다시 보내므로 한 번만 처리한다.
+    if (!claimOnce('u:' + body.update_id)) return json({ ok: true });
+    try {
+      handleUpdate(body);
+    } catch (err) {
+      console.error(err);
+    }
+    return json({ ok: true });
+  }
+
+  // 미니앱 요청
+  try {
+    return json(handleApi(body));
+  } catch (err) {
+    console.error(err);
+    return json({ ok: false, error: String(err.message || err) });
+  }
+}
+
+function doGet() {
+  return ContentService.createTextOutput('타! 이거! 서버 작동 중');
+}
+
+// =====================================================================
+//  미니앱 API
+// =====================================================================
+
+function handleApi(body) {
+  const user = verifyInitData(body.initData);
+  if (!user) return { ok: false, error: '텔레그램에서 열어 주세요.' };
+  const uid = String(user.id);
+
+  switch (body.action) {
+    case 'config':
+      return { ok: true, regions: getRegions(), me: publicDriver(findDriverByTg(uid), true) };
+    case 'drivers':
+      return { ok: true, drivers: listDrivers(String(body.region || ''), uid) };
+    case 'create':
+      return withLock(() => createRequest(body, user));
+    case 'status':
+      return withLock(() => requestStatus(String(body.id || ''), uid));
+    case 'cancel':
+      return withLock(() => cancelRequest(String(body.id || ''), uid));
+    case 'respond':
+      return withLock(() => respond(String(body.id || ''), uid, !!body.accept));
+    case 'saveDriver':
+      return withLock(() => saveDriver(body.driver || {}, uid));
+    case 'deleteDriver':
+      return withLock(() => deleteDriver(uid));
+    case 'myRequests':
+      return withLock(() => ({ ok: true, requests: myRequests(uid) }));
+    default:
+      return { ok: false, error: 'unknown action' };
+  }
+}
+
+function createRequest(body, user) {
+  const a = body.applicant || {};
+  const name = clean(a.name, 20);
+  const phone = cleanPhone(a.phone);
+  const purpose = clean(a.purpose, 100);
+  const region = clean(body.region, 20);
+  const spot = getSpot(region, clean(body.spot, 50));
+  if (!name || !phone || !purpose) return { ok: false, error: '신청자 정보를 모두 적어 주세요.' };
+  if (!spot) return { ok: false, error: '픽업 위치를 다시 골라 주세요.' };
+
+  const all = readTable('drivers');
+  const ids = (body.driverIds || []).map(String);
+  const targets = all.filter((d) => ids.indexOf(d.ID) >= 0 && d['텔레그램ID'] && d['텔레그램ID'] !== String(user.id));
+  if (!targets.length) return { ok: false, error: '알림을 보낼 운전자를 골라 주세요.' };
+
+  // 같은 사람이 이미 기다리는 요청이 있으면 취소하고 새로 보낸다.
+  readTable('requests')
+    .filter((r) => r['신청자텔레그램ID'] === String(user.id) && r['상태'] === STATUS.wait)
+    .forEach((r) => closeRequest(r, STATUS.canceled));
+
+  const id = Utilities.getUuid().slice(0, 8);
+  const now = nowText();
+  const req = {
+    ID: id, '신청시각': now, '지역': region, '픽업위치': spot.name, '신청자': name, '연락처': phone,
+    '이동목적': purpose, '신청자텔레그램ID': String(user.id), '보낸운전자': targets.map((d) => d.ID).join(','),
+    '거절한운전자': '', '상태': STATUS.wait, '수락운전자': '', '처리시각': '', '메시지': '{}',
+  };
+
+  const text = driverAlertText(req);
+  const keyboard = { inline_keyboard: [[
+    { text: '✅ 수락', callback_data: 'a:' + id },
+    { text: '❌ 거절', callback_data: 'r:' + id },
+  ]] };
+  const messages = {};
+  let sent = 0;
+  targets.forEach((d) => {
+    const res = tg('sendMessage', { chat_id: d['텔레그램ID'], text: text, parse_mode: 'HTML', reply_markup: keyboard });
+    if (res.ok) {
+      messages[d.ID] = [d['텔레그램ID'], res.result.message_id];
+      sent++;
+    }
+  });
+  if (!sent) return { ok: false, error: '운전자에게 알림을 보내지 못했어요. 운전자가 봇을 시작했는지 확인해 주세요.' };
+
+  req['메시지'] = JSON.stringify(messages);
+  // 알림이 가지 않은 운전자는 거절한 것으로 본다 (모두 응답하면 바로 결과가 나오도록).
+  req['거절한운전자'] = targets.filter((d) => !messages[d.ID]).map((d) => d.ID).join(',');
+  appendRow('requests', req);
+
+  if (ADMIN_CHAT_ID) {
+    tg('sendMessage', { chat_id: ADMIN_CHAT_ID, parse_mode: 'HTML',
+      text: '📋 <b>픽업 요청 접수</b>\n' + esc(name) + ' · ' + esc(region) + ' · ' + esc(spot.name) + '\n보낸 운전자: ' +
+        targets.map((d) => esc(d['이름'])).join(', ') });
+  }
+  return { ok: true, id: id, sent: sent };
+}
+
+function requestStatus(id, uid) {
+  const req = findRequest(id);
+  if (!req || req['신청자텔레그램ID'] !== uid) return { ok: false, error: '요청을 찾을 수 없어요.' };
+  expireIfNeeded(req);
+  return { ok: true, request: requestView(req, true) };
+}
+
+function cancelRequest(id, uid) {
+  const req = findRequest(id);
+  if (!req || req['신청자텔레그램ID'] !== uid) return { ok: false, error: '요청을 찾을 수 없어요.' };
+  if (req['상태'] === STATUS.wait) closeRequest(req, STATUS.canceled);
+  return { ok: true, request: requestView(req, true) };
+}
+
+/** 운전자가 수락/거절했을 때 (텔레그램 버튼, 미니앱 목록 둘 다 여기로 온다) */
+function respond(id, uid, accept) {
+  const req = findRequest(id);
+  const driver = findDriverByTg(uid);
+  if (!req || !driver || req['보낸운전자'].split(',').indexOf(driver.ID) < 0) {
+    return { ok: false, error: '나에게 온 요청이 아니에요.' };
+  }
+  expireIfNeeded(req);
+  if (req['상태'] !== STATUS.wait) {
+    const mine = req['수락운전자'] === driver.ID;
+    return { ok: false, error: mine ? '이미 수락한 요청이에요.' : '이미 마감된 요청이에요. (' + statusLabel(req) + ')' };
+  }
+
+  const msgs = JSON.parse(req['메시지'] || '{}');
+  if (accept) {
+    req['상태'] = STATUS.accepted;
+    req['수락운전자'] = driver.ID;
+    req['처리시각'] = nowText();
+    writeRow('requests', req);
+
+    Object.keys(msgs).forEach((driverId) => {
+      const m = msgs[driverId];
+      const text = driverId === driver.ID
+        ? driverAlertText(req) + '\n\n✅ <b>수락했어요!</b> 신청자에게 연락해 시간을 맞춰 주세요.\n📞 ' + esc(req['신청자']) + ' · ' + esc(req['연락처'])
+        : driverAlertText(req) + '\n\n🙆 다른 운전자가 수락했어요. 신경 써 주셔서 고마워요!';
+      tg('editMessageText', { chat_id: m[0], message_id: m[1], text: text, parse_mode: 'HTML' });
+    });
+    tg('sendMessage', {
+      chat_id: req['신청자텔레그램ID'], parse_mode: 'HTML',
+      text: '🐯 <b>운전자가 수락했어요! 타! 이거!</b>\n\n🚗 ' + esc(driver['이름']) + ' 님 · ' + esc(driver['차량번호']) +
+        '\n📞 ' + esc(driver['연락처']) + '\n📍 ' + esc(req['지역']) + ' · ' + esc(req['픽업위치']) +
+        '\n\n운전자에게 연락해 시간을 맞춰 주세요.',
+    });
+  } else {
+    const rejected = splitIds(req['거절한운전자']);
+    if (rejected.indexOf(driver.ID) < 0) rejected.push(driver.ID);
+    req['거절한운전자'] = rejected.join(',');
+    const m = msgs[driver.ID];
+    if (m) tg('editMessageText', { chat_id: m[0], message_id: m[1], parse_mode: 'HTML',
+      text: driverAlertText(req) + '\n\n❌ 거절했어요.' });
+
+    const everyone = splitIds(req['보낸운전자']).every((d) => rejected.indexOf(d) >= 0);
+    if (everyone) {
+      req['상태'] = STATUS.rejected;
+      req['처리시각'] = nowText();
+      tg('sendMessage', { chat_id: req['신청자텔레그램ID'],
+        text: '😿 고른 운전자 모두 이번에는 어렵다고 했어요.\n미니앱에서 다른 운전자를 골라 다시 요청해 주세요.' });
+    }
+    writeRow('requests', req);
+  }
+  return { ok: true, request: requestView(req, false) };
+}
+
+function saveDriver(d, uid) {
+  const v = {
+    '이름': clean(d.name, 20), '차량번호': clean(d.car, 20), '연락처': cleanPhone(d.phone),
+    '지역': clean(d.region, 20), '거주지': clean(d.home, 40),
+  };
+  if (!v['이름'] || !v['차량번호'] || !v['연락처'] || !v['지역'] || !v['거주지']) {
+    return { ok: false, error: '모든 칸을 적어 주세요.' };
+  }
+  if (getRegions().map((r) => r.name).indexOf(v['지역']) < 0) return { ok: false, error: '지역을 다시 골라 주세요.' };
+
+  let row = findDriverByTg(uid);
+  const isNew = !row;
+  if (isNew) {
+    row = Object.assign({ ID: 'd' + uid, '텔레그램ID': uid, '등록일': nowText() }, v);
+    appendRow('drivers', row);
+  } else {
+    Object.assign(row, v);
+    writeRow('drivers', row);
+  }
+  // 봇이 메시지를 보낼 수 있는지 확인 (봇을 시작하지 않았으면 알림을 받을 수 없다).
+  const res = tg('sendMessage', { chat_id: uid,
+    text: isNew ? '🚗 차량이 등록됐어요! 이제 픽업 요청이 오면 여기로 알려 드릴게요.' : '🚗 운전자 정보가 저장됐어요.' });
+  return { ok: true, me: publicDriver(row, true), canNotify: !!res.ok };
+}
+
+function deleteDriver(uid) {
+  const row = findDriverByTg(uid);
+  if (row) sheet('drivers').deleteRow(row._row);
+  return { ok: true };
+}
+
+function myRequests(uid) {
+  const me = findDriverByTg(uid);
+  const drivers = readTable('drivers');
+  const out = [];
+  readTable('requests').reverse().forEach((r) => {
+    if (out.length >= 30) return;
+    expireIfNeeded(r);
+    if (r['신청자텔레그램ID'] === uid) {
+      out.push(Object.assign(requestView(r, true, drivers), { role: 'mine' }));
+    } else if (me && splitIds(r['보낸운전자']).indexOf(me.ID) >= 0) {
+      const v = requestView(r, false, drivers);
+      v.myResponse = r['수락운전자'] === me.ID ? 'accepted' : splitIds(r['거절한운전자']).indexOf(me.ID) >= 0 ? 'rejected' : '';
+      // 내가 수락한 요청이면 신청자 연락처를 보여 준다.
+      if (v.myResponse === 'accepted') v.applicant.phone = r['연락처'];
+      out.push(Object.assign(v, { role: 'incoming' }));
+    }
+  });
+  return out;
+}
+
+// =====================================================================
+//  텔레그램 봇
+// =====================================================================
+
+function handleUpdate(update) {
+  if (update.callback_query) {
+    const q = update.callback_query;
+    const m = /^([ar]):(\w+)$/.exec(q.data || '');
+    if (!m) return tg('answerCallbackQuery', { callback_query_id: q.id });
+    const res = withLock(() => respond(m[2], String(q.from.id), m[1] === 'a'));
+    return tg('answerCallbackQuery', {
+      callback_query_id: q.id, show_alert: !res.ok,
+      text: res.ok ? (m[1] === 'a' ? '수락했어요! 신청자에게 연락해 주세요.' : '거절했어요.') : res.error,
+    });
+  }
+
+  const msg = update.message;
+  if (!msg || !msg.text) return;
+  if (/^\/id\b/.test(msg.text)) return tg('sendMessage', { chat_id: msg.chat.id, text: '이 채팅의 ID: ' + msg.chat.id });
+  if (msg.chat.type !== 'private') return;
+  tg('sendMessage', {
+    chat_id: msg.chat.id, parse_mode: 'HTML',
+    text: '🐯 <b>타! 이거!</b>\n\n차가 필요하면 아래 버튼을 눌러 픽업을 신청하세요.\n' +
+      '운전자는 앱 오른쪽 위 ⚙️ 에서 차량을 등록하면 요청 알림을 받을 수 있어요.',
+    reply_markup: { inline_keyboard: [[{ text: '🚗 픽업 신청하기', web_app: { url: MINI_APP_URL } }]] },
+  });
+}
+
+function driverAlertText(r) {
+  return '🐯 <b>새 픽업 요청</b>\n\n👤 ' + esc(r['신청자']) + '\n📍 ' + esc(r['지역']) + ' · ' + esc(r['픽업위치']) +
+    '\n📝 ' + esc(r['이동목적']) + '\n🕒 ' + esc(r['신청시각']);
+}
+
+/** 처음 한 번 실행: 시트 탭 만들기 + 텔레그램 연결 + 메뉴 버튼 등록 */
+function setup() {
+  Object.keys(SHEETS).forEach(sheet);
+  const me = tg('getMe', {});
+  console.log('봇:', me.ok ? '@' + me.result.username : JSON.stringify(me));
+  console.log('웹훅:', JSON.stringify(tg('setWebhook', {
+    url: WEB_APP_URL + '?hook=' + encodeURIComponent(HOOK_SECRET),
+    allowed_updates: ['message', 'callback_query'],
+    drop_pending_updates: true,
+  })));
+  console.log('메뉴 버튼:', JSON.stringify(tg('setChatMenuButton', {
+    menu_button: { type: 'web_app', text: '픽업 신청', web_app: { url: MINI_APP_URL } },
+  })));
+  tg('setMyCommands', { commands: [{ command: 'start', description: '픽업 신청하기' }] });
+}
+
+/** 봇이 반응하지 않을 때 실행해서 로그의 last_error_message 를 확인하세요. */
+function checkWebhook() {
+  console.log(JSON.stringify(tg('getWebhookInfo', {}), null, 2));
+}
+
+// =====================================================================
+//  도우미
+// =====================================================================
+
+function requestView(r, withDriverPhone, drivers) {
+  drivers = drivers || readTable('drivers');
+  const byId = {};
+  drivers.forEach((d) => { byId[d.ID] = d; });
+  const spot = getSpot(r['지역'], r['픽업위치']) || { name: r['픽업위치'], area: '', map: mapLink(r['지역'], r['픽업위치']) };
+  const accepted = byId[r['수락운전자']];
+  const view = {
+    id: r.ID, time: r['신청시각'], status: statusKey(r['상태']), region: r['지역'], spot: spot,
+    applicant: { name: r['신청자'], phone: withDriverPhone ? r['연락처'] : '', purpose: r['이동목적'] },
+    sentCount: splitIds(r['보낸운전자']).length, rejectedCount: splitIds(r['거절한운전자']).length,
+    driver: accepted ? publicDriver(accepted, withDriverPhone) : null,
+  };
+  // 수락 화면 아래에 보여 줄 "픽업 동네에 사는 차량소지자" 연락처
+  if (withDriverPhone && view.status === 'accepted' && spot.area) {
+    view.areaDrivers = drivers
+      .filter((d) => d.ID !== r['수락운전자'] && d['거주지'].indexOf(spot.area) >= 0)
+      .map((d) => publicDriver(d, true));
+  }
+  return view;
+}
+
+function publicDriver(d, withPhone) {
+  if (!d) return null;
+  return {
+    id: d.ID, name: d['이름'], car: d['차량번호'], phone: withPhone ? d['연락처'] : '',
+    region: d['지역'], home: d['거주지'], linked: !!d['텔레그램ID'],
+  };
+}
+
+function listDrivers(region, uid) {
+  return readTable('drivers')
+    .filter((d) => d['지역'] === region && d['텔레그램ID'] !== uid)
+    .map((d) => publicDriver(d, true))
+    .sort((a, b) => (b.linked - a.linked) || a.name.localeCompare(b.name, 'ko'));
+}
+
+function getRegions() {
+  const regions = [];
+  const map = {};
+  readTable('spots').forEach((s) => {
+    const name = s['지역'];
+    if (!name || !s['픽업위치']) return;
+    if (!map[name]) regions.push(map[name] = { name: name, spots: [] });
+    map[name].spots.push({ name: s['픽업위치'], area: s['동네'], map: s['지도링크'] || mapLink(name, s['픽업위치']) });
+  });
+  return regions;
+}
+
+function getSpot(region, name) {
+  const r = getRegions().filter((x) => x.name === region)[0];
+  return r ? r.spots.filter((s) => s.name === name)[0] || null : null;
+}
+
+function mapLink(region, spot) {
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(region + ' ' + spot.replace(/[()]/g, ' '));
+}
+
+function expireIfNeeded(r) {
+  if (r['상태'] !== STATUS.wait) return;
+  const t = Utilities.parseDate(r['신청시각'], TZ, 'yyyy-MM-dd HH:mm');
+  if (Date.now() - t.getTime() > EXPIRE_MINUTES * 60000) closeRequest(r, STATUS.expired);
+}
+
+/** 대기 중인 요청을 취소/만료로 닫고 운전자들에게 온 알림의 버튼을 없앤다. */
+function closeRequest(r, status) {
+  r['상태'] = status;
+  r['처리시각'] = nowText();
+  writeRow('requests', r);
+  const note = status === STATUS.canceled ? '🚫 신청자가 요청을 취소했어요.' : '⏰ 시간이 지나 요청이 마감됐어요.';
+  const msgs = JSON.parse(r['메시지'] || '{}');
+  Object.keys(msgs).forEach((k) => {
+    tg('editMessageText', { chat_id: msgs[k][0], message_id: msgs[k][1], parse_mode: 'HTML',
+      text: driverAlertText(r) + '\n\n' + note });
+  });
+}
+
+function statusKey(s) {
+  return { '대기': 'waiting', '수락': 'accepted', '거절': 'rejected', '취소': 'canceled', '만료': 'expired' }[s] || 'waiting';
+}
+function statusLabel(r) { return r['상태']; }
+
+function findRequest(id) {
+  return id ? readTable('requests').filter((r) => r.ID === id)[0] || null : null;
+}
+function findDriverByTg(uid) {
+  return readTable('drivers').filter((d) => d['텔레그램ID'] === uid)[0] || null;
+}
+
+/** 텔레그램 미니앱 initData 서명을 확인하고 사용자 정보를 돌려준다. */
+function verifyInitData(initData) {
+  if (!initData) return null;
+  const params = {};
+  String(initData).split('&').forEach((pair) => {
+    const i = pair.indexOf('=');
+    if (i < 0) return;
+    const dec = (s) => decodeURIComponent(s.replace(/\+/g, '%20'));
+    params[dec(pair.slice(0, i))] = dec(pair.slice(i + 1));
+  });
+  const hash = params.hash;
+  if (!hash) return null;
+  delete params.hash;
+  const check = Object.keys(params).sort().map((k) => k + '=' + params[k]).join('\n');
+  const secret = Utilities.computeHmacSha256Signature(Utilities.newBlob(BOT_TOKEN).getBytes(),
+    Utilities.newBlob('WebAppData').getBytes());
+  const sig = Utilities.computeHmacSha256Signature(Utilities.newBlob(check).getBytes(), secret);
+  const hex = sig.map((b) => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
+  if (hex !== hash) return null;
+  if (Date.now() / 1000 - Number(params.auth_date || 0) > 7 * 86400) return null; // 일주일 지난 화면은 다시 열기
+  try {
+    return JSON.parse(params.user);
+  } catch (_) {
+    return null;
+  }
+}
+
+function tg(method, payload) {
+  try {
+    const res = UrlFetchApp.fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/' + method, {
+      method: 'post', contentType: 'application/json', payload: JSON.stringify(payload), muteHttpExceptions: true,
+    });
+    return JSON.parse(res.getContentText());
+  } catch (err) {
+    console.error(method, err);
+    return { ok: false };
+  }
+}
+
+function sheet(key) {
+  const def = SHEETS[key];
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(def.name);
+  if (!sh) {
+    sh = ss.insertSheet(def.name);
+    sh.appendRow(def.headers);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, def.headers.length).setFontWeight('bold');
+    // 전화번호·시각·ID 가 숫자/날짜로 바뀌지 않도록 모두 텍스트로
+    sh.getRange(1, 1, sh.getMaxRows(), def.headers.length).setNumberFormat('@');
+    if (key === 'spots') sh.getRange(2, 1, DEFAULT_SPOTS.length, 4).setValues(DEFAULT_SPOTS);
+  }
+  return sh;
+}
+
+function readTable(key) {
+  const sh = sheet(key);
+  const values = sh.getDataRange().getValues();
+  const headers = values.shift();
+  return values.map((row, i) => {
+    const o = { _row: i + 2 };
+    headers.forEach((h, j) => { o[h] = String(row[j] === null || row[j] === undefined ? '' : row[j]).trim(); });
+    return o;
+  }).filter((o) => o[headers[0]] !== '');
+}
+
+function appendRow(key, obj) {
+  sheet(key).appendRow(SHEETS[key].headers.map((h) => obj[h] || ''));
+}
+
+function writeRow(key, obj) {
+  const headers = SHEETS[key].headers;
+  sheet(key).getRange(obj._row, 1, 1, headers.length).setValues([headers.map((h) => obj[h] || '')]);
+}
+
+function withLock(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function claimOnce(key) {
+  const cache = CacheService.getScriptCache();
+  if (cache.get(key)) return false;
+  cache.put(key, '1', 21600);
+  return true;
+}
+
+function nowText() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); }
+function splitIds(s) { return String(s || '').split(',').filter(Boolean); }
+function clean(s, max) { return String(s || '').replace(/[\r\n\t]+/g, ' ').replace(/^[=+\-@]+/, '').trim().slice(0, max); }
+function cleanPhone(s) {
+  const d = String(s || '').replace(/\D/g, '').slice(0, 11);
+  if (d.length < 9) return '';
+  return d.length === 11 ? d.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3') : d.replace(/(\d{2,3})(\d{3,4})(\d{4})/, '$1-$2-$3');
+}
+function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function json(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
