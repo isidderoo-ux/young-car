@@ -77,15 +77,15 @@ function doPost(e) {
 
   // 텔레그램 알림(버튼 누름, /start 등)
   if (body.update_id !== undefined) {
-    if ((e.parameter || {}).hook !== HOOK_SECRET) return json({ ok: false });
+    if ((e.parameter || {}).hook !== HOOK_SECRET) return hookOk();
     // 텔레그램은 응답이 늦으면 같은 이벤트를 다시 보내므로 한 번만 처리한다.
-    if (!claimOnce('u:' + body.update_id)) return json({ ok: true });
+    if (!claimOnce('u:' + body.update_id)) return hookOk();
     try {
       handleUpdate(body);
     } catch (err) {
       console.error(err);
     }
-    return json({ ok: true });
+    return hookOk();
   }
 
   // 미니앱 요청
@@ -95,6 +95,15 @@ function doPost(e) {
     console.error(err);
     return json({ ok: false, error: String(err.message || err) });
   }
+}
+
+/**
+ * 텔레그램에 "잘 받았다"고 답한다.
+ * ContentService 로 답하면 Apps Script 가 302(다른 주소로 이동)로 응답해서 텔레그램이 실패로 보고
+ * 같은 메시지를 몇 시간 뒤까지 다시 보낸다. HtmlService 는 200 으로 바로 답한다.
+ */
+function hookOk() {
+  return HtmlService.createHtmlOutput('ok');
 }
 
 function doGet() {
@@ -180,10 +189,13 @@ function handleAdminCommand(msg) {
 
   let m = /^\/code(?:@\w+)?(?:\s+(.+))?$/.exec(text);
   if (m) {
-    const count = readTable('members').length;
+    const members = readTable('members');
+    const count = members.length;
+    const names = members.slice(-10).map((x) => '· ' + x['이름'] + ' (' + x['통과일'] + ')').join('\n');
     if (!m[1]) {
       const code = getAccessCode();
-      reply(code ? '🔐 지금 입장 암호: ' + code + '\n통과한 회원: ' + count + '명\n\n바꾸려면 /code 새암호\n(암호 없애기: /code off)'
+      reply(code ? '🔐 지금 입장 암호: ' + code + '\n통과한 회원: ' + count + '명' + (names ? '\n' + names : '') +
+        '\n\n바꾸려면 /code 새암호\n(암호 없애기: /code off)\n모두 내보내기: /resetmembers'
         : '🔓 지금은 암호 없이 누구나 쓸 수 있어요.\n정하려면 /code 새암호');
       return true;
     }
@@ -406,6 +418,8 @@ function handleUpdate(update) {
 
   const msg = update.message;
   if (!msg || !msg.text) return;
+  // 늦게 다시 도착한 오래된 메시지(10분 넘음)에는 답하지 않는다.
+  if (Date.now() / 1000 - Number(msg.date || 0) > 600) return;
   if (/^\/id\b/.test(msg.text)) return tg('sendMessage', { chat_id: msg.chat.id, text: '이 채팅의 ID: ' + msg.chat.id });
   if (msg.chat.type !== 'private') return;
   if (msg.text.charAt(0) === '/' && handleAdminCommand(msg)) return;
