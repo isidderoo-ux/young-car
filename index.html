@@ -178,6 +178,7 @@
   <div class="tabs">
     <button data-act="tab" data-tab="car">차량 등록</button>
     <button data-act="tab" data-tab="list">픽업 요청 목록</button>
+    <button data-act="tab" data-tab="admin" id="adminTab" hidden>관리</button>
   </div>
   <div id="sheetBody" class="sheet-body"></div>
 </div>
@@ -225,6 +226,7 @@ const S = {
   drivers: [], selected: new Set(), loadingDrivers: false,
   request: null, sending: false,
   tab: "car", myList: null, editRegion: null,
+  isAdmin: false, admin: null, spotEdit: null,
 };
 let pollTimer = null;
 
@@ -243,17 +245,23 @@ async function api(action, data = {}) {
 }
 
 const M = {
-  regions: [
-    { name: "동해", spots: [
-      { name: "천곡시내 (맥도날드)", area: "천곡동", map: mapUrl("동해 천곡 맥도날드") },
-      { name: "동해역", area: "송정동", map: mapUrl("동해역") },
-      { name: "묵호역", area: "묵호동", map: mapUrl("묵호역") },
-    ] },
-    { name: "삼척", spots: [
-      { name: "삼척종합버스터미널", area: "교동", map: mapUrl("삼척종합버스터미널") },
-      { name: "삼척시청", area: "남양동", map: mapUrl("삼척시청") },
-    ] },
+  spots: [
+    { region: "동해", name: "천곡시내 (맥도날드)", area: "천곡동", map: "" },
+    { region: "동해", name: "동해역", area: "송정동", map: "" },
+    { region: "동해", name: "묵호역", area: "묵호동", map: "" },
+    { region: "삼척", name: "삼척종합버스터미널", area: "교동", map: "" },
+    { region: "삼척", name: "삼척시청", area: "남양동", map: "" },
   ],
+  get regions() {
+    const out = [];
+    this.spots.forEach((sp) => {
+      let r = out.find((x) => x.name === sp.region);
+      if (!r) out.push(r = { name: sp.region, spots: [] });
+      r.spots.push({ name: sp.name, area: sp.area, map: sp.map || mapUrl(sp.region + " " + sp.name) });
+    });
+    return out;
+  },
+  people: [{ id: "201", name: "홍길동 (@hong)", admin: false }, { id: "202", name: "김운전 · 운전자", admin: true }],
   drivers: [
     { id: "d1", name: "김운전", car: "12가 3456", phone: "010-1234-5678", region: "동해", home: "동해시 천곡동", linked: true },
     { id: "d2", name: "박운전", car: "34나 5678", phone: "010-2345-6789", region: "동해", home: "동해시 천곡동", linked: true },
@@ -277,7 +285,7 @@ async function mock(action, d) {
     case "config":
       // 미리보기에서 입장 암호 화면 보기: 주소 끝에 ?gate (암호 1234)
       if (/[?&]gate/.test(location.search) && !M.joined) { showGate(); const e = new Error("입장 암호를 넣어 주세요."); e.locked = true; throw e; }
-      return { ok: true, regions: M.regions, me: M.me };
+      return { ok: true, regions: M.regions, me: M.me, isAdmin: true };
     case "join":
       if (d.code.trim() !== "1234") throw new Error("암호가 달라요. (미리보기 암호: 1234)");
       M.joined = true; return { ok: true };
@@ -310,6 +318,21 @@ async function mock(action, d) {
     }
     case "deleteDriver": M.drivers = M.drivers.filter((x) => x !== M.me); M.me = null; return { ok: true };
     case "myRequests": return { ok: true, requests: M.requests.map(view) };
+    case "admin": {
+      const sp = d.spot || {}, i = sp.row ? sp.row - 2 : -1;
+      if (d.op === "saveSpot") {
+        if (!sp.region || !sp.name) throw new Error("지역과 픽업 위치 이름을 적어 주세요.");
+        const v = { region: sp.region, name: sp.name, area: sp.area || "", map: sp.map || "" };
+        if (i >= 0) M.spots[i] = v; else M.spots.push(v);
+      }
+      if (d.op === "deleteSpot") M.spots.splice(i, 1);
+      if (d.op === "moveSpot") {
+        const same = M.spots.filter((x) => x.region === M.spots[i].region), o = same[same.indexOf(M.spots[i]) + (d.dir < 0 ? -1 : 1)];
+        const j = M.spots.indexOf(o); if (o) [M.spots[i], M.spots[j]] = [M.spots[j], M.spots[i]];
+      }
+      if (d.op === "setAdmin") M.people.find((x) => x.id === d.target).admin = !!d.on;
+      return { ok: true, spots: M.spots.map((x, k) => Object.assign({ row: k + 2 }, x)), people: M.people, isOwner: true };
+    }
   }
 }
 
@@ -604,10 +627,12 @@ function closeSettings() {
 function renderSheet() {
   const f = document.getElementById("carForm");
   if (f) S.carDraft = Object.fromEntries(new FormData(f));
+  document.getElementById("adminTab").hidden = !S.isAdmin;
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === S.tab));
   const body = document.getElementById("sheetBody");
-  body.innerHTML = S.tab === "car" ? vCarForm() : vMyList();
+  body.innerHTML = S.tab === "car" ? vCarForm() : S.tab === "admin" ? vAdmin() : vMyList();
   if (S.tab === "list" && S.myList === null) loadMyList();
+  if (S.tab === "admin" && S.admin === null) adminCall("load");
 }
 
 function vCarForm() {
@@ -654,6 +679,63 @@ function vMyList() {
   return `${incoming.length ? `<div class="section-t">나에게 온 요청</div>${incoming.map(item).join("")}` : ""}
     ${mine.length ? `<div class="section-t">내가 한 신청</div>${mine.map(item).join("")}` : ""}`;
 }
+
+// ----- 관리 탭 -----
+function vAdmin() {
+  const A = S.admin;
+  if (!A) return `<div class="empty"><span class="spinner"></span>불러오는 중…</div>`;
+  const regions = [...new Set(A.spots.map((x) => x.region))];
+  const form = (sp) => `<form id="spotForm" class="req" style="border-color:var(--accent)">
+      <input type="hidden" name="row" value="${sp.row || ""}">
+      <label class="f" style="margin-top:0">지역</label>
+      <input class="input" name="region" list="regionList" value="${esc(sp.region || "")}" maxlength="20" placeholder="동해" required>
+      <datalist id="regionList">${regions.map((r) => `<option value="${esc(r)}">`).join("")}</datalist>
+      <label class="f">픽업 위치 이름</label>
+      <input class="input" name="name" value="${esc(sp.name || "")}" maxlength="50" placeholder="천곡시내 (맥도날드)" required>
+      <label class="f">동네 <span style="font-weight:400">(선택 · 수락 화면의 '근처 차량소지자'에 쓰여요)</span></label>
+      <input class="input" name="area" value="${esc(sp.area || "")}" maxlength="20" placeholder="천곡동">
+      <label class="f">구글맵 링크 <span style="font-weight:400">(선택 · 비우면 이름으로 검색)</span></label>
+      <input class="input" name="map" value="${esc(sp.map || "")}" maxlength="500" placeholder="https://maps.app.goo.gl/…" inputmode="url">
+      <div class="req act" style="border:0;padding:0;margin-top:16px"><button type="button" data-act="spotCancel">취소</button><button type="submit" class="yes">저장</button></div>
+    </form>`;
+  const editing = S.spotEdit;
+  const spotRow = (sp, k, list) => editing && editing.row === sp.row ? form(sp) : `<div class="contact">
+      <div style="min-width:0"><b>${esc(sp.name)}</b><small>${esc(sp.area || "동네 없음")}${sp.map ? " · 지도 링크 있음" : ""}</small></div>
+      <div style="display:flex;gap:4px;flex:none">
+        <button class="pill" data-act="spotMove" data-row="${sp.row}" data-dir="-1" ${k === 0 ? "disabled style=\"opacity:.3\"" : ""} aria-label="위로">↑</button>
+        <button class="pill" data-act="spotMove" data-row="${sp.row}" data-dir="1" ${k === list.length - 1 ? "disabled style=\"opacity:.3\"" : ""} aria-label="아래로">↓</button>
+        <button class="pill" data-act="spotEdit" data-row="${sp.row}">수정</button>
+        <button class="pill" data-act="spotDelete" data-row="${sp.row}" style="color:var(--accent)">삭제</button>
+      </div></div>`;
+  return `<div class="section-t">픽업 장소</div>
+    ${regions.map((r) => { const list = A.spots.filter((x) => x.region === r); return `<div class="req">
+      <div class="top"><b>${esc(r)}</b><small>${list.length}곳</small></div>
+      ${list.map((sp, k) => spotRow(sp, k, list)).join("")}</div>`; }).join("") || `<div class="empty">픽업 장소가 없어요.</div>`}
+    ${editing && !editing.row ? form(editing) : `<button class="btn ghost" data-act="spotNew">+ 픽업 장소 추가</button>`}
+    <p class="note">순서는 신청 화면에 보이는 순서예요. 지역 이름을 새로 적으면 지역이 추가돼요.</p>
+
+    <div class="section-t" style="margin-top:28px">관리자</div>
+    ${A.isOwner ? `<p class="sub" style="margin-bottom:12px">관리자는 픽업 장소를 고치고 봇에서 입장 암호를 바꿀 수 있어요.</p>
+      ${A.people.length ? A.people.map((x) => `<div class="contact"><div><b>${esc(x.name)}</b>${x.admin ? `<small style="color:var(--accent)">관리자</small>` : ""}</div>
+        <button class="${x.admin ? "pill" : "call line"}" data-act="setAdmin" data-id="${esc(x.id)}" data-on="${x.admin ? "" : "1"}">${x.admin ? "해제" : "관리자로"}</button></div>`).join("")
+        : `<div class="empty">아직 입장한 회원이 없어요.</div>`}`
+      : `<p class="note" style="margin-top:0">관리자 추가·해제는 최고 관리자만 할 수 있어요.</p>`}`;
+}
+
+async function adminCall(op, extra = {}) {
+  try {
+    const j = await api("admin", Object.assign({ op }, extra));
+    S.admin = j;
+    if (op !== "load") { S.spotEdit = null; haptic("success"); reloadRegions(); }
+  } catch (e) {
+    toast(e.message);
+    if (!S.admin) S.admin = { spots: [], people: [], isOwner: false };
+  }
+  if (S.tab === "admin") renderSheet();
+}
+
+function findSpot(row) { return S.admin.spots.find((x) => x.row === Number(row)); }
+function spotRef(sp) { return { row: sp.row, origRegion: sp.region, origName: sp.name }; }
 
 async function loadMyList() {
   try { S.myList = (await api("myRequests")).requests; }
@@ -733,9 +815,24 @@ document.addEventListener("click", async (ev) => {
 
     case "openSettings": return openSettings();
     case "closeSettings": return closeSettings();
-    case "tab": S.tab = el.dataset.tab; if (S.tab === "list") S.myList = null; return renderSheet();
+    case "tab": S.tab = el.dataset.tab; if (S.tab === "list") S.myList = null; if (S.tab === "admin") { S.admin = null; S.spotEdit = null; } return renderSheet();
     case "editRegion": S.editRegion = v; return renderSheet();
     case "reloadRegions": return reloadRegions();
+    case "spotNew": S.spotEdit = { region: (S.admin.spots[0] || {}).region || "" }; return renderSheet();
+    case "spotEdit": S.spotEdit = Object.assign({}, findSpot(el.dataset.row)); return renderSheet();
+    case "spotCancel": S.spotEdit = null; return renderSheet();
+    case "spotMove": return adminCall("moveSpot", { spot: spotRef(findSpot(el.dataset.row)), dir: Number(el.dataset.dir) });
+    case "spotDelete": {
+      const sp = findSpot(el.dataset.row);
+      if (!(await confirmBox(`'${sp.region} · ${sp.name}' 픽업 장소를 지울까요?`))) return;
+      return adminCall("deleteSpot", { spot: spotRef(sp) });
+    }
+    case "setAdmin": {
+      const on = !!el.dataset.on;
+      const who = S.admin.people.find((x) => x.id === el.dataset.id);
+      if (!(await confirmBox(on ? `${who.name} 님을 관리자로 추가할까요?` : `${who.name} 님의 관리자 권한을 해제할까요?`))) return;
+      return adminCall("setAdmin", { target: el.dataset.id, on });
+    }
     case "deleteCar":
       if (!(await confirmBox("차량 등록을 삭제할까요? 더 이상 픽업 요청 알림을 받지 않아요."))) return;
       try { await api("deleteDriver"); S.me = null; S.editRegion = null; S.carDraft = null; document.getElementById("carForm").reset(); toast("등록을 삭제했어요."); renderSheet(); }
@@ -781,6 +878,11 @@ document.addEventListener("submit", (ev) => {
   }
   if (form.id === "carForm") return saveCar(form);
   if (form.id === "gateForm") return submitGate(form);
+  if (form.id === "spotForm") {
+    const v = Object.fromEntries(new FormData(form));
+    const orig = v.row ? findSpot(v.row) : null;
+    return adminCall("saveSpot", { spot: Object.assign(orig ? spotRef(orig) : {}, v) });
+  }
 });
 
 document.addEventListener("input", (ev) => {
@@ -832,7 +934,7 @@ async function init() {
   S.step = "loading"; render();
   try {
     const j = await api("config");
-    S.regions = j.regions || []; S.me = j.me || null;
+    S.regions = j.regions || []; S.me = j.me || null; S.isAdmin = !!j.isAdmin;
   } catch (e) {
     if (e.locked) return; // 입장 암호 화면
     toast(e.message);

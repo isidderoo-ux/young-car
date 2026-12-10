@@ -30,8 +30,9 @@ const EXPIRE_MINUTES = 60;
 // (선택) 모든 요청 사본을 받을 관리자 채팅 ID. 봇에게 /id 를 보내면 알려줍니다. 비우면 보내지 않습니다.
 const ADMIN_CHAT_ID = '';
 
-// 관리자 텔레그램 ID (여러 명 가능). 봇에게 /id 를 보내면 알려줍니다. 예: ['123456789', '987654321']
-// 관리자는 봇에게 /code 새암호 를 보내 입장 암호를 바꿀 수 있습니다.
+// 최고 관리자 텔레그램 ID (여러 명 가능). 봇에게 /id 를 보내면 알려줍니다. 예: ['123456789', '987654321']
+// 관리자는 봇에게 /code 새암호 를 보내 입장 암호를 바꿀 수 있고, 미니앱 ⚙️ → 관리 에서 픽업 장소를 고칠 수 있습니다.
+// 최고 관리자는 미니앱 ⚙️ → 관리 에서 회원을 관리자로 추가할 수 있습니다 (추가한 관리자는 코드를 고치지 않아도 됩니다).
 const ADMIN_IDS = [];
 
 // 처음 입장 암호. 관리자가 /code 로 바꾸면 그 값이 우선합니다. 비워 두고 /code 로 정하지 않으면 암호 없이 누구나 씁니다.
@@ -125,7 +126,7 @@ function handleApi(body) {
 
   switch (body.action) {
     case 'config':
-      return { ok: true, regions: getRegions(), me: publicDriver(findDriverByTg(uid), true) };
+      return { ok: true, regions: getRegions(), me: publicDriver(findDriverByTg(uid), true), isAdmin: isAdmin(uid) };
     case 'drivers':
       return { ok: true, drivers: listDrivers(String(body.region || ''), uid) };
     case 'create':
@@ -142,6 +143,9 @@ function handleApi(body) {
       return withLock(() => deleteDriver(uid));
     case 'myRequests':
       return withLock(() => ({ ok: true, requests: myRequests(uid) }));
+    case 'admin':
+      if (!isAdmin(uid)) return { ok: false, error: '관리자만 할 수 있어요.' };
+      return withLock(() => adminAction(body, uid));
     default:
       return { ok: false, error: 'unknown action' };
   }
@@ -158,7 +162,7 @@ function getAccessCode() {
 
 function isMember(uid) {
   if (!getAccessCode()) return true; // 암호를 정하지 않으면 누구나
-  if (ADMIN_IDS.map(String).indexOf(uid) >= 0) return true;
+  if (isAdmin(uid)) return true;
   return readTable('members').some((m) => m['텔레그램ID'] === uid);
 }
 
@@ -183,7 +187,7 @@ function join(code, user) {
 /** 관리자 명령: /code, /code 새암호, /resetmembers */
 function handleAdminCommand(msg) {
   const uid = String(msg.from.id);
-  if (ADMIN_IDS.map(String).indexOf(uid) < 0) return false;
+  if (!isAdmin(uid)) return false;
   const text = msg.text.trim();
   const reply = (t) => tg('sendMessage', { chat_id: msg.chat.id, text: t });
 
@@ -223,6 +227,92 @@ function handleAdminCommand(msg) {
     return true;
   }
   return false;
+}
+
+// =====================================================================
+//  관리자 (미니앱 ⚙️ → 관리)
+// =====================================================================
+
+function ownerIds() { return ADMIN_IDS.map(String); }
+function extraAdmins() {
+  try {
+    return JSON.parse(PropertiesService.getScriptProperties().getProperty('EXTRA_ADMINS') || '[]');
+  } catch (_) {
+    return [];
+  }
+}
+function isOwner(uid) { return ownerIds().indexOf(uid) >= 0; }
+function isAdmin(uid) { return isOwner(uid) || extraAdmins().indexOf(uid) >= 0; }
+
+function adminAction(body, uid) {
+  const op = String(body.op || '');
+  const sp = body.spot || {};
+  const fail = (error) => ({ ok: false, error: error });
+
+  if (op === 'saveSpot' || op === 'deleteSpot' || op === 'moveSpot') {
+    const rows = readTable('spots');
+    let row = null;
+    if (sp.row) {
+      row = rows.filter((r) => r._row === Number(sp.row))[0];
+      // 그사이 다른 관리자가 고쳤으면 엉뚱한 줄을 고치지 않도록 확인한다.
+      if (!row || row['지역'] !== String(sp.origRegion || '') || row['픽업위치'] !== String(sp.origName || '')) {
+        return Object.assign(adminLoad(uid), { ok: false, error: '다른 관리자가 먼저 고쳤어요. 목록을 새로 불러왔어요.' });
+      }
+    }
+    if (op === 'saveSpot') {
+      const v = { '지역': clean(sp.region, 20), '픽업위치': clean(sp.name, 50), '동네': clean(sp.area, 20), '지도링크': clean(sp.map, 500) };
+      if (!v['지역'] || !v['픽업위치']) return fail('지역과 픽업 위치 이름을 적어 주세요.');
+      if (v['지도링크'] && !/^https:\/\//.test(v['지도링크'])) return fail('지도 링크는 https:// 로 시작해야 해요.');
+      const dup = rows.some((r) => r !== row && r['지역'] === v['지역'] && r['픽업위치'] === v['픽업위치']);
+      if (dup) return fail('같은 지역에 같은 이름의 픽업 위치가 이미 있어요.');
+      if (row) writeRow('spots', Object.assign(row, v));
+      else appendRow('spots', v);
+    } else if (op === 'deleteSpot') {
+      if (!row) return fail('지울 픽업 위치를 찾을 수 없어요.');
+      sheet('spots').deleteRow(row._row);
+    } else {
+      if (!row) return fail('옮길 픽업 위치를 찾을 수 없어요.');
+      // 같은 지역 안에서 바로 위/아래 장소와 자리를 바꾼다.
+      const same = rows.filter((r) => r['지역'] === row['지역']);
+      const other = same[same.indexOf(row) + (Number(body.dir) < 0 ? -1 : 1)];
+      if (other) {
+        const a = Object.assign({}, row, { _row: other._row });
+        const b = Object.assign({}, other, { _row: row._row });
+        writeRow('spots', a);
+        writeRow('spots', b);
+      }
+    }
+    return adminLoad(uid);
+  }
+
+  if (op === 'setAdmin') {
+    if (!isOwner(uid)) return fail('관리자 추가·해제는 최고 관리자만 할 수 있어요.');
+    const target = String(body.target || '');
+    if (!/^\d+$/.test(target) || isOwner(target)) return fail('바꿀 수 없는 사람이에요.');
+    let list = extraAdmins().filter((x) => x !== target);
+    if (body.on) list.push(target);
+    PropertiesService.getScriptProperties().setProperty('EXTRA_ADMINS', JSON.stringify(list));
+    if (body.on) tg('sendMessage', { chat_id: target, text: '🔑 YOUNG CAR 관리자가 되었어요. 미니앱 ⚙️ → 관리 에서 픽업 장소를 고칠 수 있어요.' });
+    return adminLoad(uid);
+  }
+
+  return adminLoad(uid);
+}
+
+function adminLoad(uid) {
+  const spots = readTable('spots').map((r) => ({
+    row: r._row, region: r['지역'], name: r['픽업위치'], area: r['동네'], map: r['지도링크'],
+  }));
+  // 관리자로 고를 수 있는 사람: 입장한 회원 + 등록한 운전자
+  const people = {};
+  readTable('members').forEach((m) => { people[m['텔레그램ID']] = m['이름']; });
+  readTable('drivers').forEach((d) => { if (d['텔레그램ID']) people[d['텔레그램ID']] = d['이름'] + ' · 운전자'; });
+  const extras = extraAdmins();
+  extras.forEach((id) => { if (!people[id]) people[id] = '(이름 모름) ' + id; });
+  const list = Object.keys(people).filter((id) => !isOwner(id)).map((id) => ({
+    id: id, name: people[id], admin: extras.indexOf(id) >= 0,
+  })).sort((a, b) => (b.admin - a.admin) || a.name.localeCompare(b.name, 'ko'));
+  return { ok: true, spots: spots, people: list, isOwner: isOwner(uid) };
 }
 
 function createRequest(body, user) {
