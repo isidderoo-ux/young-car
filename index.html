@@ -578,7 +578,18 @@ function restart() {
 }
 
 // ----- 설정 시트 -----
+async function reloadRegions() {
+  try {
+    const j = await api("config");
+    S.regions = j.regions || []; S.me = j.me || S.me;
+    document.getElementById("regionsLabel").textContent = S.regions.map((r) => r.name).join(" · ") || "픽업 신청";
+    if (!S.regions.length) toast("시트 '픽업장소' 탭에 지역이 없어요. 관리자에게 알려 주세요.");
+  } catch (e) { toast(e.message); }
+  if (document.getElementById("sheet").classList.contains("show")) renderSheet();
+}
+
 function openSettings() {
+  if (!S.regions.length) reloadRegions();
   document.getElementById("overlay").classList.add("show");
   document.getElementById("sheet").classList.add("show");
   if (tg) tg.BackButton.show();
@@ -591,6 +602,8 @@ function closeSettings() {
 }
 
 function renderSheet() {
+  const f = document.getElementById("carForm");
+  if (f) S.carDraft = Object.fromEntries(new FormData(f));
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === S.tab));
   const body = document.getElementById("sheetBody");
   body.innerHTML = S.tab === "car" ? vCarForm() : vMyList();
@@ -598,8 +611,9 @@ function renderSheet() {
 }
 
 function vCarForm() {
-  const m = S.me || {};
-  if (S.editRegion === null) S.editRegion = m.region || (S.regions[0] && S.regions[0].name) || "";
+  // 다시 그릴 때 적고 있던 값을 잃지 않도록 입력 중인 값을 먼저 쓴다.
+  const m = Object.assign({}, S.me || {}, S.carDraft || {});
+  if (!S.editRegion) S.editRegion = m.region || (S.regions[0] && S.regions[0].name) || "";
   return `<div class="card">
     <h2>${S.me ? "내 정보 수정" : "운전자로 차량 등록"}</h2>
     <p class="sub">${S.me ? "잘못 적은 곳을 고치고 저장을 눌러 주세요." : "등록하면 같은 지역 신청자가 나에게 픽업을 부탁할 수 있고, 요청이 오면 텔레그램으로 알려 드려요."}</p>
@@ -611,7 +625,9 @@ function vCarForm() {
       <label class="f" for="cPhone">운전자 연락처</label>
       <input class="input" id="cPhone" name="phone" value="${esc(m.phone || "")}" inputmode="tel" maxlength="13" placeholder="010-0000-0000" required>
       <label class="f">지역</label>
-      <div class="chips">${S.regions.map((r) => `<button type="button" class="chip${S.editRegion === r.name ? " on" : ""}" data-act="editRegion" data-v="${esc(r.name)}">${esc(r.name)}</button>`).join("")}</div>
+      ${S.regions.length
+        ? `<div class="chips">${S.regions.map((r) => `<button type="button" class="chip${S.editRegion === r.name ? " on" : ""}" data-act="editRegion" data-v="${esc(r.name)}">${esc(r.name)}</button>`).join("")}</div>`
+        : `<div class="empty" style="padding:16px">지역 목록을 불러오지 못했어요.<br><button type="button" class="mapbtn" data-act="reloadRegions" style="margin-top:6px">다시 불러오기</button></div>`}
       <label class="f" for="cHome">거주지</label>
       <input class="input" id="cHome" name="home" value="${esc(m.home || "")}" maxlength="40" placeholder="동해시 천곡동" required>
       <button class="btn" type="submit">${S.me ? "저장" : "차량 등록하기"}</button>
@@ -656,7 +672,7 @@ async function saveCar(form) {
     await askWriteAccess();
     const j = await api("saveDriver", { driver: v });
     const isNew = !S.me;
-    S.me = j.me;
+    S.me = j.me; S.carDraft = null;
     toast(j.canNotify === false ? "저장했어요. 봇에게 /start 를 보내야 알림을 받을 수 있어요." : isNew ? "차량이 등록됐어요" : "저장했어요.");
     haptic("success");
     renderSheet();
@@ -719,9 +735,10 @@ document.addEventListener("click", async (ev) => {
     case "closeSettings": return closeSettings();
     case "tab": S.tab = el.dataset.tab; if (S.tab === "list") S.myList = null; return renderSheet();
     case "editRegion": S.editRegion = v; return renderSheet();
+    case "reloadRegions": return reloadRegions();
     case "deleteCar":
       if (!(await confirmBox("차량 등록을 삭제할까요? 더 이상 픽업 요청 알림을 받지 않아요."))) return;
-      try { await api("deleteDriver"); S.me = null; S.editRegion = null; toast("등록을 삭제했어요."); renderSheet(); }
+      try { await api("deleteDriver"); S.me = null; S.editRegion = null; S.carDraft = null; document.getElementById("carForm").reset(); toast("등록을 삭제했어요."); renderSheet(); }
       catch (e) { toast(e.message); }
       return;
     case "respond":
