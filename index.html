@@ -347,10 +347,11 @@ function showMockTelegram(r) {
     <div class="h"><b>YOUNG CAR 봇</b><small>${esc(drv.name)}님 텔레그램 (미리보기)</small><button data-act="tgClose" style="color:#fff;font-size:20px;padding:0 4px">×</button></div>
     <div class="m"><b>🚗 새 픽업 요청</b>
 
-👤 ${esc(r.applicant.name)}
+⏰ <b>${esc(rideOf(r))}</b>
 📍 ${esc(r.region)} · ${esc(r.spot.name)}
+👤 ${esc(r.applicant.name)}
 📝 ${esc(r.applicant.purpose)}
-🕒 ${esc(r.time)}
+🕒 신청 ${esc(r.time)}
 
 아래 버튼으로 수락 또는 거절해 주세요.</div>
     <div class="k"><button data-act="tgAnswer" data-yes="1" data-id="${r.id}" data-driver="${drv.id}">✅ 수락</button><button data-act="tgAnswer" data-id="${r.id}" data-driver="${drv.id}">❌ 거절</button></div>`;
@@ -437,6 +438,7 @@ function vRegion() {
 
 function vApplicant() {
   const a = S.applicant;
+  if (!a.rideDate || a.rideDate < dayStr(0)) a.rideDate = dayStr(0);
   return `${bars()}<div class="card">
     <h1>신청자 정보를 적어 주세요</h1>
     <p class="sub">${esc(S.region)} · 운전자가 누가 타는지 알 수 있게 적어 주세요.</p>
@@ -445,6 +447,16 @@ function vApplicant() {
       <input class="input" id="aName" name="name" value="${esc(a.name)}" maxlength="20" placeholder="홍길동" required>
       <label class="f" for="aPhone">연락처</label>
       <input class="input" id="aPhone" name="phone" value="${esc(a.phone)}" inputmode="tel" maxlength="13" placeholder="010-0000-0000" required>
+      <label class="f" for="aDate">탑승 시간</label>
+      <div class="chips" style="margin-bottom:8px">
+        <button type="button" class="chip${a.rideDate === dayStr(0) ? " on" : ""}" data-act="rideDay" data-v="0">오늘</button>
+        <button type="button" class="chip${a.rideDate === dayStr(1) ? " on" : ""}" data-act="rideDay" data-v="1">내일</button>
+        <button type="button" class="chip${a.rideDate === dayStr(2) ? " on" : ""}" data-act="rideDay" data-v="2">모레</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:8px">
+        <input class="input" id="aDate" name="rideDate" type="date" value="${esc(a.rideDate)}" min="${dayStr(0)}" max="${dayStr(MAX_DAYS_AHEAD)}" required>
+        <input class="input" id="aTime" name="rideHour" type="time" value="${esc(a.rideHour || "")}" step="300" required>
+      </div>
       <label class="f" for="aPurpose">이동 목적</label>
       <textarea class="input" id="aPurpose" name="purpose" maxlength="100" placeholder="예) 주일 예배" required>${esc(a.purpose)}</textarea>
       <button class="btn" type="submit">확인</button>
@@ -478,7 +490,7 @@ function vDrivers() {
       : `<div class="choice off"><span class="check"></span><span class="grow"><b>${esc(d.name)}</b><small>${esc(d.car)} · 텔레그램 미연결 · 전화로 연락해 주세요</small></span><a class="call line" href="tel:${esc(d.phone)}">${ic("phone")}전화</a></div>`).join("")}`;
   return `${bars()}<div class="card">
     <h1>누구에게 부탁할까요?</h1>
-    <p class="sub">${esc(S.spot.name)} · 알림 보낼 운전자를 골라 주세요. 여러 명 골라도 돼요.</p>
+    <p class="sub">${esc(rideLabel(S.applicant.rideTime))} · ${esc(S.spot.name)}<br>알림 보낼 운전자를 골라 주세요. 여러 명 골라도 돼요.</p>
     ${list}
     <button class="btn" data-act="send" ${!n || S.sending ? "disabled" : ""}>${S.sending ? '<span class="spinner"></span>보내는 중…' : n ? `선택한 ${n}명에게 요청 보내기` : "운전자를 골라 주세요"}</button>
   </div>
@@ -487,6 +499,7 @@ function vDrivers() {
 
 function detailRows(r) {
   return `<table class="kv">
+    ${rideOf(r) ? `<tr><td>탑승 시간</td><td><b>${esc(rideOf(r))}</b></td></tr>` : ""}
     <tr><td>지역</td><td>${esc(r.region)}</td></tr>
     <tr><td>픽업 위치</td><td>${esc(r.spot.name)} <a class="mapbtn" href="${esc(r.spot.map)}" data-act="link" target="_blank" rel="noopener">지도 ${ic("map")}</a></td></tr>
     <tr><td>신청자</td><td>${esc(r.applicant.name)}${r.applicant.phone ? " · " + esc(r.applicant.phone) : ""}</td></tr>
@@ -669,6 +682,7 @@ function vMyList() {
   const item = (r) => `<div class="req">
     <div class="top"><span class="badge ${r.status}">${label[r.status]}</span><small>${esc(r.time)}</small></div>
     <p><b>${esc(r.region)} · ${esc(r.spot.name)}</b></p>
+    ${rideOf(r) ? `<p>⏰ ${esc(rideOf(r))}</p>` : ""}
     <p>${r.role === "mine" ? (r.driver ? `🚗 ${esc(r.driver.name)} · ${esc(r.driver.phone)}` : `운전자 ${r.sentCount}명에게 보냄`) : `👤 ${esc(r.applicant.name)}${r.applicant.phone ? " · " + esc(r.applicant.phone) : ""}`}</p>
     <p style="color:var(--muted)">📝 ${esc(r.applicant.purpose)}</p>
     ${r.role === "incoming" && r.status === "waiting" && !r.myResponse ? `<div class="act"><button class="yes" data-act="respond" data-yes="1" data-id="${r.id}">✅ 수락</button><button data-act="respond" data-id="${r.id}">❌ 거절</button></div>` : ""}
@@ -818,6 +832,10 @@ document.addEventListener("click", async (ev) => {
     case "tab": S.tab = el.dataset.tab; if (S.tab === "list") S.myList = null; if (S.tab === "admin") { S.admin = null; S.spotEdit = null; } return renderSheet();
     case "editRegion": S.editRegion = v; return renderSheet();
     case "reloadRegions": return reloadRegions();
+    case "rideDay":
+      document.getElementById("aDate").value = dayStr(Number(v));
+      el.parentNode.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === el));
+      return;
     case "spotNew": S.spotEdit = { region: (S.admin.spots[0] || {}).region || "" }; return renderSheet();
     case "spotEdit": S.spotEdit = Object.assign({}, findSpot(el.dataset.row)); return renderSheet();
     case "spotCancel": S.spotEdit = null; return renderSheet();
@@ -873,6 +891,10 @@ document.addEventListener("submit", (ev) => {
     v.name = v.name.trim(); v.purpose = v.purpose.trim(); v.phone = formatPhone(v.phone);
     if (!v.name || !v.purpose) return toast("빈 칸을 채워 주세요.");
     if (phoneDigits(v.phone).length < 9) return toast("연락처를 확인해 주세요.");
+    if (!v.rideDate || !v.rideHour) return toast("탑승 시간을 골라 주세요.");
+    v.rideTime = v.rideDate + " " + v.rideHour;
+    const t = new Date(v.rideDate + "T" + v.rideHour);
+    if (t < Date.now() - 10 * 60000) return toast("이미 지난 시간이에요. 탑승 시간을 다시 골라 주세요.");
     S.applicant = v; LS.set("applicant", v);
     return go("spot");
   }
@@ -886,6 +908,7 @@ document.addEventListener("submit", (ev) => {
 });
 
 document.addEventListener("input", (ev) => {
+  if (ev.target.id === "aDate") document.querySelectorAll("[data-act=rideDay]").forEach((c) => c.classList.toggle("on", dayStr(Number(c.dataset.v)) === ev.target.value));
   if (ev.target.inputMode === "tel") ev.target.value = formatPhone(ev.target.value);
 });
 
@@ -902,6 +925,20 @@ async function submitGate(form) {
 
 // ===================== 도우미 =====================
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+const MAX_DAYS_AHEAD = 14;
+function dayStr(plus) {
+  const d = new Date(Date.now() + plus * 86400000), p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+/** '2026-12-11 09:30' → '내일 12월 11일 (목) 오전 9:30' */
+function rideLabel(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(v || "");
+  if (!m) return v || "";
+  const d = new Date(+m[1], m[2] - 1, +m[3]), h = +m[4];
+  const prefix = v.slice(0, 10) === dayStr(0) ? "오늘 " : v.slice(0, 10) === dayStr(1) ? "내일 " : "";
+  return `${prefix}${+m[2]}월 ${+m[3]}일 (${"일월화수목금토"[d.getDay()]}) ${h < 12 ? "오전" : "오후"} ${(h % 12) || 12}:${m[5]}`;
+}
+function rideOf(r) { return r.rideLabel || rideLabel(r.rideTime || (r.applicant && r.applicant.rideTime)); }
 function mapUrl(q) { return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q); }
 function phoneDigits(s) { return String(s || "").replace(/\D/g, ""); }
 function formatPhone(s) {

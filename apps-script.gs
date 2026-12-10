@@ -24,8 +24,12 @@ const MINI_APP_URL = 'https://young-car.beommy.com/';
 // 텔레그램만 알림을 보낼 수 있도록 하는 비밀값. 영문·숫자로 아무렇게나 길게 바꿔 주세요.
 const HOOK_SECRET = 'change-me-to-a-long-random-string';
 
-// 운전자가 이 시간(분) 안에 아무도 수락하지 않으면 요청이 마감됩니다.
+// 탑승 시간이 이만큼(분) 지나도 아무도 수락하지 않으면 요청이 마감됩니다.
+// (탑승 시간이 없는 예전 요청은 신청 후 이 시간이 지나면 마감)
 const EXPIRE_MINUTES = 60;
+
+// 신청할 수 있는 탑승 시간: 지금부터 며칠 뒤까지
+const MAX_DAYS_AHEAD = 14;
 
 // (선택) 모든 요청 사본을 받을 관리자 채팅 ID. 봇에게 /id 를 보내면 알려줍니다. 비우면 보내지 않습니다.
 const ADMIN_CHAT_ID = '';
@@ -49,7 +53,7 @@ const SHEETS = {
   requests: {
     name: '요청',
     headers: ['ID', '신청시각', '지역', '픽업위치', '신청자', '연락처', '이동목적', '신청자텔레그램ID',
-      '보낸운전자', '거절한운전자', '상태', '수락운전자', '처리시각', '메시지'],
+      '보낸운전자', '거절한운전자', '상태', '수락운전자', '처리시각', '메시지', '탑승시간'],
   },
   spots: { name: '픽업장소', headers: ['지역', '픽업위치', '동네', '지도링크'] },
   members: { name: '회원', headers: ['텔레그램ID', '이름', '통과일'] },
@@ -320,10 +324,13 @@ function createRequest(body, user) {
   const name = clean(a.name, 20);
   const phone = cleanPhone(a.phone);
   const purpose = clean(a.purpose, 100);
+  const rideTime = String(a.rideTime || '');
   const region = clean(body.region, 20);
   const spot = getSpot(region, clean(body.spot, 50));
   if (!name || !phone || !purpose) return { ok: false, error: '신청자 정보를 모두 적어 주세요.' };
   if (!spot) return { ok: false, error: '픽업 위치를 다시 골라 주세요.' };
+  const rideErr = checkRideTime(rideTime);
+  if (rideErr) return { ok: false, error: rideErr };
 
   const all = readTable('drivers');
   const ids = (body.driverIds || []).map(String);
@@ -339,7 +346,7 @@ function createRequest(body, user) {
   const now = nowText();
   const req = {
     ID: id, '신청시각': now, '지역': region, '픽업위치': spot.name, '신청자': name, '연락처': phone,
-    '이동목적': purpose, '신청자텔레그램ID': String(user.id), '보낸운전자': targets.map((d) => d.ID).join(','),
+    '이동목적': purpose, '탑승시간': rideTime, '신청자텔레그램ID': String(user.id), '보낸운전자': targets.map((d) => d.ID).join(','),
     '거절한운전자': '', '상태': STATUS.wait, '수락운전자': '', '처리시각': '', '메시지': '{}',
   };
 
@@ -417,7 +424,8 @@ function respond(id, uid, accept) {
       chat_id: req['신청자텔레그램ID'], parse_mode: 'HTML',
       text: '✅ <b>운전자가 수락했어요!</b>\n\n🚗 ' + esc(driver['이름']) + ' 님 · ' + esc(driver['차량번호']) +
         '\n📞 ' + esc(driver['연락처']) + '\n📍 ' + esc(req['지역']) + ' · ' + esc(req['픽업위치']) +
-        '\n\n운전자에게 연락해 시간을 맞춰 주세요.',
+        (req['탑승시간'] ? '\n⏰ ' + rideLabel(req['탑승시간']) : '') +
+        '\n\n운전자에게 연락해 한 번 더 확인해 주세요.',
     });
   } else {
     const rejected = splitIds(req['거절한운전자']);
@@ -522,8 +530,34 @@ function handleUpdate(update) {
 }
 
 function driverAlertText(r) {
-  return '🚗 <b>새 픽업 요청</b>\n\n👤 ' + esc(r['신청자']) + '\n📍 ' + esc(r['지역']) + ' · ' + esc(r['픽업위치']) +
-    '\n📝 ' + esc(r['이동목적']) + '\n🕒 ' + esc(r['신청시각']);
+  return '🚗 <b>새 픽업 요청</b>\n\n' +
+    (r['탑승시간'] ? '⏰ <b>' + esc(rideLabel(r['탑승시간'])) + '</b>\n' : '') +
+    '📍 ' + esc(r['지역']) + ' · ' + esc(r['픽업위치']) + '\n👤 ' + esc(r['신청자']) +
+    '\n📝 ' + esc(r['이동목적']) + '\n🕒 신청 ' + esc(r['신청시각']);
+}
+
+/** 탑승 시간 확인. 문제가 있으면 안내 문구를, 괜찮으면 '' 를 돌려준다. */
+function checkRideTime(v) {
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(v)) return '탑승 시간을 골라 주세요.';
+  const t = Utilities.parseDate(v, TZ, 'yyyy-MM-dd HH:mm').getTime();
+  if (isNaN(t)) return '탑승 시간을 다시 골라 주세요.';
+  if (t < Date.now() - 10 * 60000) return '이미 지난 시간이에요. 탑승 시간을 다시 골라 주세요.';
+  if (t > Date.now() + MAX_DAYS_AHEAD * 86400000) return MAX_DAYS_AHEAD + '일 안의 시간만 신청할 수 있어요.';
+  return '';
+}
+
+/** '2026-12-11 09:30' → '내일 12월 11일 (목) 오전 9:30' */
+function rideLabel(v) {
+  const d = Utilities.parseDate(v, TZ, 'yyyy-MM-dd HH:mm');
+  if (isNaN(d.getTime())) return v;
+  const day = (x) => Utilities.formatDate(x, TZ, 'yyyy-MM-dd');
+  const today = day(new Date());
+  const tomorrow = day(new Date(Date.now() + 86400000));
+  const prefix = day(d) === today ? '오늘 ' : day(d) === tomorrow ? '내일 ' : '';
+  const wd = '일월화수목금토'.charAt(Number(Utilities.formatDate(d, TZ, 'u')) % 7);
+  const h = Number(Utilities.formatDate(d, TZ, 'H'));
+  const m = Utilities.formatDate(d, TZ, 'mm');
+  return prefix + Utilities.formatDate(d, TZ, 'M월 d일') + ' (' + wd + ') ' + (h < 12 ? '오전 ' : '오후 ') + ((h % 12) || 12) + ':' + m;
 }
 
 /** 처음 한 번 실행: 시트 탭 만들기 + 텔레그램 연결 + 메뉴 버튼 등록 */
@@ -560,6 +594,7 @@ function requestView(r, withDriverPhone, drivers) {
   const view = {
     id: r.ID, time: r['신청시각'], status: statusKey(r['상태']), region: r['지역'], spot: spot,
     applicant: { name: r['신청자'], phone: withDriverPhone ? r['연락처'] : '', purpose: r['이동목적'] },
+    rideTime: r['탑승시간'], rideLabel: r['탑승시간'] ? rideLabel(r['탑승시간']) : '',
     sentCount: splitIds(r['보낸운전자']).length, rejectedCount: splitIds(r['거절한운전자']).length,
     driver: accepted ? publicDriver(accepted, withDriverPhone) : null,
   };
@@ -610,7 +645,7 @@ function mapLink(region, spot) {
 
 function expireIfNeeded(r) {
   if (r['상태'] !== STATUS.wait) return;
-  const t = Utilities.parseDate(r['신청시각'], TZ, 'yyyy-MM-dd HH:mm');
+  const t = Utilities.parseDate(r['탑승시간'] || r['신청시각'], TZ, 'yyyy-MM-dd HH:mm');
   if (Date.now() - t.getTime() > EXPIRE_MINUTES * 60000) closeRequest(r, STATUS.expired);
 }
 
@@ -690,9 +725,20 @@ function sheet(key) {
     // 전화번호·시각·ID 가 숫자/날짜로 바뀌지 않도록 모두 텍스트로
     sh.getRange(1, 1, sh.getMaxRows(), def.headers.length).setNumberFormat('@');
     if (key === 'spots') sh.getRange(2, 1, DEFAULT_SPOTS.length, 4).setValues(DEFAULT_SPOTS);
+  } else if (!sheetChecked[key]) {
+    // 새 버전에서 칸이 늘어났으면 (예: 탑승시간) 제목 줄에 이어 붙인다.
+    const have = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getValues()[0].map(String);
+    def.headers.forEach((h, i) => {
+      if (have.indexOf(h) < 0) {
+        sh.getRange(1, i + 1).setValue(h).setFontWeight('bold');
+        sh.getRange(2, i + 1, sh.getMaxRows() - 1, 1).setNumberFormat('@');
+      }
+    });
   }
+  sheetChecked[key] = true;
   return sh;
 }
+const sheetChecked = {};
 
 function readTable(key) {
   const sh = sheet(key);
