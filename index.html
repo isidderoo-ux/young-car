@@ -291,7 +291,11 @@ async function mock(action, d) {
       M.joined = true; return { ok: true };
     case "drivers": return { ok: true, drivers: M.drivers.filter((x) => x.region === d.region && x !== M.me).sort((a, b) => b.linked - a.linked) };
     case "create": {
-      const spot = M.regions.find((r) => r.name === d.region).spots.find((s) => s.name === d.spot);
+      const spot = d.custom
+        ? { name: d.spot, area: "", custom: true, lat: d.custom.lat, lng: d.custom.lng,
+            map: d.custom.lat != null ? `https://www.google.com/maps?q=${d.custom.lat},${d.custom.lng}` : mapUrl(d.region + " " + d.spot) }
+        : Object.assign({}, M.regions.find((r) => r.name === d.region).spots.find((s) => s.name === d.spot));
+      spot.memo = d.memo || "";
       const r = { id: "p" + Date.now(), time: nowText(), status: "waiting", region: d.region, spot, applicant: d.applicant,
         targets: d.driverIds, sentCount: d.driverIds.length, rejectedCount: 0, rejected: [], role: "mine" };
       M.requests.unshift(r);
@@ -348,7 +352,8 @@ function showMockTelegram(r) {
     <div class="m"><b>🚗 새 픽업 요청</b>
 
 ⏰ <b>${esc(rideOf(r))}</b>
-📍 ${esc(r.region)} · ${esc(r.spot.name)}
+📍 ${esc(r.region)} · ${esc(r.spot.name)}${r.spot.memo ? "\n   ↳ " + esc(r.spot.memo) : ""}
+🗺 지도 보기
 👤 ${esc(r.applicant.name)}
 📝 ${esc(r.applicant.purpose)}
 🕒 신청 ${esc(r.time)}
@@ -467,12 +472,26 @@ function vApplicant() {
 
 function vSpot() {
   const r = S.regions.find((x) => x.name === S.region);
+  const cur = S.spot && S.spot.region === S.region ? S.spot : null;
+  if (S.spotPick === undefined || S.spotPick === null) S.spotPick = cur ? (cur.custom ? "__custom" : cur.name) : "";
+  const pick = S.spotPick, custom = pick === "__custom";
+  S.loc = cur && cur.custom && cur.lat != null ? { lat: cur.lat, lng: cur.lng } : S.loc || null;
   return `${bars()}<div class="card">
     <h1>어디서 타세요?</h1>
     <p class="sub">${esc(S.region)} · 픽업 위치를 골라 주세요.</p>
-    ${r.spots.map((s) => `<div class="choice${S.spot && S.spot.name === s.name ? " on" : ""}" role="button" tabindex="0" data-act="spot" data-v="${esc(s.name)}">
+    ${r.spots.map((s) => `<div class="choice${pick === s.name ? " on" : ""}" role="button" tabindex="0" data-act="spot" data-v="${esc(s.name)}">
       <span class="grow"><b>${esc(s.name)}</b><small>${esc(s.area || S.region)}</small></span>
       <a class="pill" href="${esc(s.map)}" data-act="link" target="_blank" rel="noopener">지도 ${ic("map")}</a></div>`).join("")}
+    <div class="choice${custom ? " on" : ""}" role="button" tabindex="0" data-act="spot" data-v="__custom">
+      <span class="ic-wrap">${ic("pin")}</span><span class="grow"><b>기타 (직접 입력)</b><small>목록에 없는 곳이면 직접 적어 주세요</small></span></div>
+    <div id="customBox" ${custom ? "" : "hidden"}>
+      <label class="f" for="cSpot">장소 이름</label>
+      <input class="input" id="cSpot" maxlength="50" placeholder="예) 천곡동 OO아파트 정문" value="${esc(cur && cur.custom ? cur.name : "")}">
+      <button type="button" class="btn ghost" data-act="locate" style="margin-top:10px;display:flex;align-items:center;justify-content:center;gap:6px">${ic("pin")}<span id="locLabel">${S.loc ? "현재 위치 담았어요 · 다시 담기" : "현재 위치 보내기 (선택)"}</span></button>
+    </div>
+    <label class="f" for="spotMemo">상세 위치 메모 <span style="font-weight:400">(선택)</span></label>
+    <input class="input" id="spotMemo" maxlength="60" placeholder="예) 주차장 쪽, 흰색 패딩 입고 있어요" value="${esc(cur ? cur.memo || "" : "")}">
+    <button class="btn" data-act="spotNext" ${pick ? "" : "disabled"}>다음</button>
   </div>
   <button class="back" data-act="to" data-v="applicant">${ic("back")}신청자 정보 다시 적기</button>`;
 }
@@ -490,7 +509,7 @@ function vDrivers() {
       : `<div class="choice off"><span class="check"></span><span class="grow"><b>${esc(d.name)}</b><small>${esc(d.car)} · 텔레그램 미연결 · 전화로 연락해 주세요</small></span><a class="call line" href="tel:${esc(d.phone)}">${ic("phone")}전화</a></div>`).join("")}`;
   return `${bars()}<div class="card">
     <h1>누구에게 부탁할까요?</h1>
-    <p class="sub">${esc(rideLabel(S.applicant.rideTime))} · ${esc(S.spot.name)}<br>알림 보낼 운전자를 골라 주세요. 여러 명 골라도 돼요.</p>
+    <p class="sub">${esc(rideLabel(S.applicant.rideTime))} · ${esc(S.spot.name)}${S.spot.memo ? " (" + esc(S.spot.memo) + ")" : ""}<br>알림 보낼 운전자를 골라 주세요. 여러 명 골라도 돼요.</p>
     ${list}
     <button class="btn" data-act="send" ${!n || S.sending ? "disabled" : ""}>${S.sending ? '<span class="spinner"></span>보내는 중…' : n ? `선택한 ${n}명에게 요청 보내기` : "운전자를 골라 주세요"}</button>
   </div>
@@ -501,7 +520,7 @@ function detailRows(r) {
   return `<table class="kv">
     ${rideOf(r) ? `<tr><td>탑승 시간</td><td><b>${esc(rideOf(r))}</b></td></tr>` : ""}
     <tr><td>지역</td><td>${esc(r.region)}</td></tr>
-    <tr><td>픽업 위치</td><td>${esc(r.spot.name)} <a class="mapbtn" href="${esc(r.spot.map)}" data-act="link" target="_blank" rel="noopener">지도 ${ic("map")}</a></td></tr>
+    <tr><td>픽업 위치</td><td>${esc(r.spot.name)}${r.spot.memo ? `<br><small style="color:var(--muted)">${esc(r.spot.memo)}</small>` : ""} <a class="mapbtn" href="${esc(r.spot.map)}" data-act="link" target="_blank" rel="noopener">지도 ${ic("map")}</a></td></tr>
     <tr><td>신청자</td><td>${esc(r.applicant.name)}${r.applicant.phone ? " · " + esc(r.applicant.phone) : ""}</td></tr>
     <tr><td>이동 목적</td><td>${esc(r.applicant.purpose)}</td></tr>
   </table>`;
@@ -575,7 +594,9 @@ async function sendRequest() {
   if (!S.selected.size || S.sending) return;
   S.sending = true; render();
   try {
-    const j = await api("create", { region: S.region, spot: S.spot.name, applicant: S.applicant, driverIds: [...S.selected] });
+    const sp = S.spot;
+    const j = await api("create", { region: S.region, spot: sp.name, memo: sp.memo || "",
+      custom: sp.custom ? { lat: sp.lat, lng: sp.lng } : null, applicant: S.applicant, driverIds: [...S.selected] });
     LS.set("lastRequest", { id: j.id, at: Date.now() });
     haptic("success");
     await refreshStatus(j.id);
@@ -609,7 +630,7 @@ function stopPolling() { clearInterval(pollTimer); pollTimer = null; }
 function restart() {
   stopPolling(); hideTgPop();
   LS.set("lastRequest", null);
-  S.request = null; S.spot = null; S.selected = new Set();
+  S.request = null; S.spot = null; S.spotPick = null; S.loc = null; S.selected = new Set();
   go(S.regions.length === 1 ? "applicant" : "region");
 }
 
@@ -681,7 +702,7 @@ function vMyList() {
   const label = { waiting: "대기 중", accepted: "수락", rejected: "거절", canceled: "취소", expired: "마감" };
   const item = (r) => `<div class="req">
     <div class="top"><span class="badge ${r.status}">${label[r.status]}</span><small>${esc(r.time)}</small></div>
-    <p><b>${esc(r.region)} · ${esc(r.spot.name)}</b></p>
+    <p><b>${esc(r.region)} · ${esc(r.spot.name)}</b>${r.spot.memo ? ` <span style="color:var(--muted)">(${esc(r.spot.memo)})</span>` : ""}</p>
     ${rideOf(r) ? `<p>⏰ ${esc(rideOf(r))}</p>` : ""}
     <p>${r.role === "mine" ? (r.driver ? `🚗 ${esc(r.driver.name)} · ${esc(r.driver.phone)}` : `운전자 ${r.sentCount}명에게 보냄`) : `👤 ${esc(r.applicant.name)}${r.applicant.phone ? " · " + esc(r.applicant.phone) : ""}`}</p>
     <p style="color:var(--muted)">📝 ${esc(r.applicant.purpose)}</p>
@@ -800,13 +821,44 @@ document.addEventListener("click", async (ev) => {
       if (IN_TG) { ev.preventDefault(); tg.openLink(el.href); }
       return;
     case "agree": LS.set("agreed", Date.now()); return go(S.regions.length === 1 ? (S.region = S.regions[0].name, "applicant") : "region");
-    case "to": return go(v);
+    case "to": if (v === "spot") S.spotPick = null; return go(v);
     case "region":
-      if (S.region !== v) { S.spot = null; }
+      if (S.region !== v) { S.spot = null; S.spotPick = null; S.loc = null; }
       S.region = v; return go("applicant");
     case "spot":
-      S.spot = S.regions.find((r) => r.name === S.region).spots.find((s) => s.name === v);
+      // 고르기만 하고 다시 그리지 않는다 (적고 있던 메모가 지워지지 않도록).
+      S.spotPick = v;
+      document.querySelectorAll("[data-act=spot]").forEach((c) => c.classList.toggle("on", c === el));
+      document.getElementById("customBox").hidden = v !== "__custom";
+      document.querySelector("[data-act=spotNext]").disabled = false;
+      if (v === "__custom") document.getElementById("cSpot").focus();
+      haptic("select");
+      return;
+    case "locate": {
+      const label = document.getElementById("locLabel");
+      label.textContent = "위치 찾는 중…";
+      try {
+        S.loc = await getLocation();
+        label.textContent = "현재 위치 담았어요 · 다시 담기";
+        haptic("success");
+      } catch (e) { label.textContent = S.loc ? "현재 위치 담았어요 · 다시 담기" : "현재 위치 보내기 (선택)"; toast(e.message); }
+      return;
+    }
+    case "spotNext": {
+      const memo = document.getElementById("spotMemo").value.trim();
+      if (S.spotPick === "__custom") {
+        const name = document.getElementById("cSpot").value.trim();
+        if (!name) { toast("장소 이름을 적어 주세요."); return document.getElementById("cSpot").focus(); }
+        S.spot = { region: S.region, name, area: "", custom: true, memo,
+          lat: S.loc ? S.loc.lat : null, lng: S.loc ? S.loc.lng : null,
+          map: S.loc ? `https://www.google.com/maps?q=${S.loc.lat},${S.loc.lng}` : mapUrl(S.region + " " + name) };
+      } else {
+        const sp = S.regions.find((r) => r.name === S.region).spots.find((x) => x.name === S.spotPick);
+        if (!sp) return toast("픽업 위치를 골라 주세요.");
+        S.spot = Object.assign({ region: S.region, memo }, sp);
+      }
       go("drivers"); return loadDrivers();
+    }
     case "pick":
       S.selected.has(v) ? S.selected.delete(v) : S.selected.add(v);
       haptic("select"); return render();
@@ -823,7 +875,7 @@ document.addEventListener("click", async (ev) => {
       return;
     case "retry":
       stopPolling(); LS.set("lastRequest", null);
-      S.region = S.request.region; S.spot = S.request.spot; S.request = null;
+      S.region = S.request.region; S.spot = Object.assign({ region: S.request.region }, S.request.spot); S.spotPick = null; S.request = null;
       go("drivers"); return loadDrivers();
     case "restart": return restart();
 
@@ -937,6 +989,25 @@ function rideLabel(v) {
   const d = new Date(+m[1], m[2] - 1, +m[3]), h = +m[4];
   const prefix = v.slice(0, 10) === dayStr(0) ? "오늘 " : v.slice(0, 10) === dayStr(1) ? "내일 " : "";
   return `${prefix}${+m[2]}월 ${+m[3]}일 (${"일월화수목금토"[d.getDay()]}) ${h < 12 ? "오전" : "오후"} ${(h % 12) || 12}:${m[5]}`;
+}
+/** 현재 위치: 텔레그램 위치 기능을 먼저 쓰고, 안 되면 브라우저 위치를 쓴다. */
+function getLocation() {
+  return new Promise((resolve, reject) => {
+    const done = (lat, lng) => resolve({ lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 });
+    const browser = () => {
+      if (!navigator.geolocation) return reject(new Error("이 기기에서는 위치를 가져올 수 없어요."));
+      navigator.geolocation.getCurrentPosition((p) => done(p.coords.latitude, p.coords.longitude),
+        () => reject(new Error("위치를 가져오지 못했어요. 위치 권한을 허용해 주세요.")), { enableHighAccuracy: true, timeout: 15000 });
+    };
+    const LM = IN_TG && tg.LocationManager;
+    if (LM && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0")) {
+      LM.init(() => {
+        if (!LM.isLocationAvailable) return browser();
+        LM.getLocation((loc) => loc ? done(loc.latitude, loc.longitude)
+          : reject(new Error("위치를 가져오지 못했어요. 텔레그램 설정에서 위치 권한을 허용해 주세요.")));
+      });
+    } else browser();
+  });
 }
 function rideOf(r) { return r.rideLabel || rideLabel(r.rideTime || (r.applicant && r.applicant.rideTime)); }
 function mapUrl(q) { return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q); }

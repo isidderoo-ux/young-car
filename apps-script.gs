@@ -24,9 +24,9 @@ const MINI_APP_URL = 'https://young-car.beommy.com/';
 // 텔레그램만 알림을 보낼 수 있도록 하는 비밀값. 영문·숫자로 아무렇게나 길게 바꿔 주세요.
 const HOOK_SECRET = 'change-me-to-a-long-random-string';
 
-// 탑승 시간이 이만큼(분) 지나도 아무도 수락하지 않으면 요청이 마감됩니다.
+// 탑승 시간이 이만큼(분) 지나도 아무도 수락하지 않으면 요청이 마감됩니다. (180 = 3시간)
 // (탑승 시간이 없는 예전 요청은 신청 후 이 시간이 지나면 마감)
-const EXPIRE_MINUTES = 60;
+const EXPIRE_MINUTES = 180;
 
 // 신청할 수 있는 탑승 시간: 지금부터 며칠 뒤까지
 const MAX_DAYS_AHEAD = 14;
@@ -53,7 +53,7 @@ const SHEETS = {
   requests: {
     name: '요청',
     headers: ['ID', '신청시각', '지역', '픽업위치', '신청자', '연락처', '이동목적', '신청자텔레그램ID',
-      '보낸운전자', '거절한운전자', '상태', '수락운전자', '처리시각', '메시지', '탑승시간'],
+      '보낸운전자', '거절한운전자', '상태', '수락운전자', '처리시각', '메시지', '탑승시간', '상세위치', '위치링크', '직접입력'],
   },
   spots: { name: '픽업장소', headers: ['지역', '픽업위치', '동네', '지도링크'] },
   members: { name: '회원', headers: ['텔레그램ID', '이름', '통과일'] },
@@ -326,7 +326,20 @@ function createRequest(body, user) {
   const purpose = clean(a.purpose, 100);
   const rideTime = String(a.rideTime || '');
   const region = clean(body.region, 20);
-  const spot = getSpot(region, clean(body.spot, 50));
+  const memo = clean(body.memo, 60);
+  let spot;
+  if (body.custom) {
+    // 신청자가 목록에 없는 장소를 직접 적은 경우
+    const spotName = clean(body.spot, 50);
+    if (!spotName) return { ok: false, error: '장소 이름을 적어 주세요.' };
+    if (!getRegions().some((r) => r.name === region)) return { ok: false, error: '지역을 다시 골라 주세요.' };
+    const lat = body.custom.lat, lng = body.custom.lng;
+    const hasLoc = typeof lat === 'number' && typeof lng === 'number' && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    spot = { name: spotName, area: '', custom: true,
+      map: hasLoc ? 'https://www.google.com/maps?q=' + lat.toFixed(6) + ',' + lng.toFixed(6) : mapLink(region, spotName) };
+  } else {
+    spot = getSpot(region, clean(body.spot, 50));
+  }
   if (!name || !phone || !purpose) return { ok: false, error: '신청자 정보를 모두 적어 주세요.' };
   if (!spot) return { ok: false, error: '픽업 위치를 다시 골라 주세요.' };
   const rideErr = checkRideTime(rideTime);
@@ -346,7 +359,8 @@ function createRequest(body, user) {
   const now = nowText();
   const req = {
     ID: id, '신청시각': now, '지역': region, '픽업위치': spot.name, '신청자': name, '연락처': phone,
-    '이동목적': purpose, '탑승시간': rideTime, '신청자텔레그램ID': String(user.id), '보낸운전자': targets.map((d) => d.ID).join(','),
+    '이동목적': purpose, '탑승시간': rideTime, '상세위치': memo,
+    '위치링크': spot.custom ? spot.map : '', '직접입력': spot.custom ? 'O' : '', '신청자텔레그램ID': String(user.id), '보낸운전자': targets.map((d) => d.ID).join(','),
     '거절한운전자': '', '상태': STATUS.wait, '수락운전자': '', '처리시각': '', '메시지': '{}',
   };
 
@@ -532,7 +546,10 @@ function handleUpdate(update) {
 function driverAlertText(r) {
   return '🚗 <b>새 픽업 요청</b>\n\n' +
     (r['탑승시간'] ? '⏰ <b>' + esc(rideLabel(r['탑승시간'])) + '</b>\n' : '') +
-    '📍 ' + esc(r['지역']) + ' · ' + esc(r['픽업위치']) + '\n👤 ' + esc(r['신청자']) +
+    '📍 ' + esc(r['지역']) + ' · ' + esc(r['픽업위치']) + (r['직접입력'] ? ' (직접 입력)' : '') +
+    (r['상세위치'] ? '\n   ↳ ' + esc(r['상세위치']) : '') +
+    '\n🗺 <a href="' + esc(spotOf(r).map).replace(/"/g, '&quot;') + '">지도 보기</a>' +
+    '\n👤 ' + esc(r['신청자']) +
     '\n📝 ' + esc(r['이동목적']) + '\n🕒 신청 ' + esc(r['신청시각']);
 }
 
@@ -589,7 +606,7 @@ function requestView(r, withDriverPhone, drivers) {
   drivers = drivers || readTable('drivers');
   const byId = {};
   drivers.forEach((d) => { byId[d.ID] = d; });
-  const spot = getSpot(r['지역'], r['픽업위치']) || { name: r['픽업위치'], area: '', map: mapLink(r['지역'], r['픽업위치']) };
+  const spot = spotOf(r);
   const accepted = byId[r['수락운전자']];
   const view = {
     id: r.ID, time: r['신청시각'], status: statusKey(r['상태']), region: r['지역'], spot: spot,
@@ -641,6 +658,21 @@ function getSpot(region, name) {
 
 function mapLink(region, spot) {
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(region + ' ' + spot.replace(/[()]/g, ' '));
+}
+
+/** 요청에 담긴 픽업 위치 (목록 장소 또는 직접 입력한 장소) */
+function spotOf(r) {
+  let spot;
+  if (r['직접입력']) {
+    spot = { name: r['픽업위치'], area: '', custom: true, map: r['위치링크'] || mapLink(r['지역'], r['픽업위치']) };
+    const m = /[?&]q=(-?[\d.]+),(-?[\d.]+)/.exec(spot.map);
+    if (m) { spot.lat = Number(m[1]); spot.lng = Number(m[2]); }
+  } else {
+    spot = getSpot(r['지역'], r['픽업위치']) || { name: r['픽업위치'], area: '', map: mapLink(r['지역'], r['픽업위치']) };
+    spot = Object.assign({}, spot);
+  }
+  spot.memo = r['상세위치'] || '';
+  return spot;
 }
 
 function expireIfNeeded(r) {
