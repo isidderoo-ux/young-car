@@ -1,0 +1,6 @@
+# GitHub Pages 설정: 아래 파일은 웹사이트(young-car.beommy.com)에 올리지 않습니다. (GitHub 저장소에는 그대로 있어요)
+exclude:
+  - README.md
+  - apps-script.gs
+include:
+  - CNAME
