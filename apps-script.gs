@@ -593,6 +593,26 @@ function setup() {
   tg('setMyCommands', { commands: [{ command: 'start', description: '픽업 신청하기' }] });
 }
 
+/** 문제가 생기면 실행해서 로그를 확인하세요: 설정값, 시트 탭, 픽업 장소가 제대로 읽히는지 보여 줍니다. */
+function checkSetup() {
+  const ok = (b) => (b ? '✅' : '❌');
+  console.log(ok(BOT_TOKEN.indexOf(':') > 0) + ' BOT_TOKEN');
+  console.log(ok(/\/exec$/.test(WEB_APP_URL)) + ' WEB_APP_URL: ' + WEB_APP_URL);
+  console.log(ok(/^https:\/\//.test(MINI_APP_URL)) + ' MINI_APP_URL: ' + MINI_APP_URL);
+  console.log(ok(ADMIN_IDS.length > 0) + ' ADMIN_IDS: ' + JSON.stringify(ADMIN_IDS));
+  Object.keys(SHEETS).forEach((k) => {
+    const sh = sheet(k);
+    const head = sh.getRange(1, 1, 1, SHEETS[k].headers.length).getValues()[0].map(String);
+    const missing = SHEETS[k].headers.filter((h) => head.indexOf(h) < 0);
+    console.log(ok(!missing.length) + ' 시트 "' + SHEETS[k].name + '": ' + (sh.getLastRow() - 1) + '줄' +
+      (missing.length ? ' / 제목 줄에 없는 칸: ' + missing.join(', ') : ''));
+  });
+  const regions = getRegions();
+  console.log(ok(regions.length) + ' 픽업 장소: ' + (regions.length
+    ? regions.map((r) => r.name + ' ' + r.spots.length + '곳').join(', ')
+    : '없음 → 픽업장소 탭 1행이 "지역 | 픽업위치 | 동네 | 지도링크" 인지, 2행부터 지역·픽업위치가 채워져 있는지 확인'));
+}
+
 /** 봇이 반응하지 않을 때 실행해서 로그의 last_error_message 를 확인하세요. */
 function checkWebhook() {
   console.log(JSON.stringify(tg('getWebhookInfo', {}), null, 2));

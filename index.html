@@ -432,7 +432,10 @@ function vEtiquette() {
 }
 
 function vRegion() {
-  if (!S.regions.length) return `<div class="card"><h1>어느 지역에서 타세요?</h1><div class="empty">등록된 픽업 위치가 없어요.<br>관리자에게 알려 주세요.</div></div>`;
+  if (!S.regions.length) return `<div class="card"><h1>어느 지역에서 타세요?</h1>
+    ${S.configError
+      ? `<div class="empty">서버에서 정보를 불러오지 못했어요.<br><small style="word-break:break-all">${esc(S.configError)}</small><br><button class="mapbtn" data-act="retryInit" style="margin-top:8px">다시 시도</button></div>`
+      : `<div class="empty">등록된 픽업 위치가 없어요.<br>관리자에게 알려 주세요.<br><small>(시트 '픽업장소' 탭이 비어 있어요)</small></div>`}</div>`;
   return `${bars()}<div class="card">
     <h1>어느 지역에서 타세요?</h1>
     <p class="sub">타는 곳이 있는 지역을 골라 주세요.</p>
@@ -885,6 +888,7 @@ document.addEventListener("click", async (ev) => {
     case "tab": S.tab = el.dataset.tab; if (S.tab === "list") S.myList = null; if (S.tab === "admin") { S.admin = null; S.spotEdit = null; } return renderSheet();
     case "editRegion": S.editRegion = v; return renderSheet();
     case "reloadRegions": return reloadRegions();
+    case "retryInit": return init();
     case "rideDay":
       document.getElementById("aDate").value = dayStr(Number(v));
       el.parentNode.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === el));
@@ -1043,9 +1047,10 @@ async function init() {
   S.step = "loading"; render();
   try {
     const j = await api("config");
-    S.regions = j.regions || []; S.me = j.me || null; S.isAdmin = !!j.isAdmin;
+    S.regions = j.regions || []; S.me = j.me || null; S.isAdmin = !!j.isAdmin; S.configError = "";
   } catch (e) {
     if (e.locked) return; // 입장 암호 화면
+    S.configError = e.message || "알 수 없는 오류";
     toast(e.message);
   }
   document.getElementById("regionsLabel").textContent = S.regions.map((r) => r.name).join(" · ") || "픽업 신청";
