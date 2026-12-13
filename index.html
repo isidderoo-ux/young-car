@@ -427,7 +427,8 @@ function vEtiquette() {
     <p class="sub">모두가 기분 좋게 타고 내리기 위한 약속이에요.</p>
     <ol class="rules">${ETIQUETTE.map((r, i) => `<li><span class="n">${String(i + 1).padStart(2, "0")}</span><div><b>${r[0]}</b><span>${r[1]}</span></div></li>`).join("")}</ol>
     <button class="btn" data-act="agree">네, 꼭 지킬게요</button>
-  </div>`;
+  </div>
+  <a class="back" href="guide.html" data-act="link" target="_blank" rel="noopener">사용 방법 보기 ${ic("map")}</a>`;
 }
 
 function vRegion() {

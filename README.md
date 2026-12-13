@@ -24,6 +24,7 @@
 |---|---|
 | `index.html` | 미니앱 화면 (GitHub Pages: `https://young-car.beommy.com/`) |
 | `icon.svg` | 브라우저 탭 아이콘 (YC 로고) |
+| `guide.html` | 사용 방법 안내 페이지 (`https://young-car.beommy.com/guide.html`) |
 | `apps-script.gs` | 서버 (구글 Apps Script + 구글 시트). 텔레그램 봇 알림도 여기서 처리 |
 
 ## 설치 (15분)

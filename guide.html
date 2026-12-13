@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="robots" content="noindex" />
+  <title>YOUNG CAR 사용 방법</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+  <style>
+    :root { --accent: #ff2d8a; --accent-soft: #fff0f6; --line: #ebebee; --surface: #f6f6f7; --text: #16161a; --muted: #75757d; --faint: #a4a4ab; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+    body { margin: 0; background: #fff; color: var(--text); font-family: "Pretendard Variable", Pretendard, -apple-system, system-ui, sans-serif; font-size: 15.5px; line-height: 1.7; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; }
+    a { color: var(--accent); }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 0 20px 80px; }
+    header { padding: 36px 0 8px; }
+    .logo { font-weight: 700; font-size: 15px; letter-spacing: .28em; }
+    .logo em { font-style: normal; color: var(--accent); }
+    h1 { font-size: 30px; line-height: 1.3; letter-spacing: -.03em; margin: 14px 0 8px; }
+    .lead { color: var(--muted); margin: 0 0 20px; }
+    .start { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; padding: 13px 22px; border-radius: 14px; }
+    nav { position: sticky; top: 0; background: rgba(255,255,255,.94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); margin: 28px -20px 0; padding: 0 20px; z-index: 5; display: flex; gap: 22px; overflow-x: auto; }
+    nav a { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14.5px; padding: 14px 0 12px; border-bottom: 2px solid transparent; white-space: nowrap; }
+    nav a:hover { color: var(--text); border-bottom-color: var(--text); }
+    section { padding-top: 40px; }
+    .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .14em; color: var(--accent); text-transform: uppercase; margin: 0 0 6px; }
+    h2 { font-size: 24px; letter-spacing: -.02em; margin: 0 0 8px; }
+    h3 { font-size: 17px; margin: 30px 0 6px; }
+    p { margin: 0 0 12px; }
+    .muted { color: var(--muted); }
+    .step { display: grid; grid-template-columns: 1fr 220px; gap: 24px; align-items: start; padding: 22px 0; border-top: 1px solid var(--line); }
+    .step:first-of-type { border-top: 0; }
+    .step .n { font-size: 13px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .step h3 { margin: 2px 0 8px; }
+    .step ul { margin: 0; padding-left: 18px; color: #3a3a40; }
+    .step li { margin: 3px 0; }
+    .shot { width: 220px; border-radius: 22px; border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(22,22,26,.08); display: block; }
+    .box { background: var(--surface); border-radius: 16px; padding: 16px 18px; margin: 14px 0; }
+    .box.pink { background: var(--accent-soft); }
+    .box b { display: block; margin-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 14.5px; }
+    th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 13px; background: var(--surface); }
+    code { background: var(--surface); padding: 2px 7px; border-radius: 6px; font-size: 14px; color: var(--text); }
+    details { border-top: 1px solid var(--line); padding: 14px 0; }
+    details:last-of-type { border-bottom: 1px solid var(--line); }
+    summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+    summary::after { content: "+"; color: var(--faint); font-weight: 400; }
+    details[open] summary::after { content: "−"; }
+    details p { margin: 10px 0 0; color: #3a3a40; }
+    footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--faint); font-size: 13px; }
+    @media (max-width: 600px) {
+      h1 { font-size: 26px; }
+      .step { grid-template-columns: 1fr; gap: 14px; }
+      .shot { width: min(240px, 72vw); }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">YOUNG<em>·</em>CAR</div>
+    <h1>픽업 신청 사용 방법</h1>
+    <p class="lead">텔레그램 봇에서 차가 필요한 사람과 운전자를 이어 주는 서비스예요.<br>신청자, 운전자, 관리자별로 쓰는 방법을 정리했어요.</p>
+    <a class="start" href="https://t.me/DH_young_car_bot">텔레그램에서 열기</a>
+  </header>
+
+  <nav>
+    <a href="#start">처음 시작</a>
+    <a href="#rider">픽업 신청</a>
+    <a href="#driver">운전자</a>
+    <a href="#admin">관리자</a>
+    <a href="#faq">자주 묻는 질문</a>
+  </nav>
+
+  <!-- ===================== 처음 시작 ===================== -->
+  <section id="start">
+    <p class="eyebrow">Getting started</p>
+    <h2>처음 시작하기</h2>
+
+    <div class="step">
+      <div>
+        <span class="n">01</span>
+        <h3>봇 열고 [픽업 신청] 누르기</h3>
+        <ul>
+          <li>공유받은 링크 <a href="https://t.me/DH_young_car_bot">t.me/DH_young_car_bot</a> 를 눌러요.</li>
+          <li>아래쪽 <b>시작</b>을 누르면 안내 메시지가 와요.</li>
+          <li>채팅창 왼쪽 아래 <b>[픽업 신청]</b> 버튼이나, 메시지의 <b>[🚗 픽업 신청하기]</b>를 누르면 앱이 텔레그램 안에서 열려요.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="step">
+      <div>
+        <span class="n">02</span>
+        <h3>입장 암호 넣기 (처음 한 번만)</h3>
+        <ul>
+          <li>이름과 연락처를 지키기 위해 공동체 사람만 쓸 수 있어요.</li>
+          <li>암호는 <b>관리자에게</b> 물어보세요.</li>
+          <li>한 번 들어가면 다시 묻지 않아요.</li>
+          <li>5번 연속 틀리면 30분 동안 넣을 수 없어요.</li>
+        </ul>
+      </div>
+      <img class="shot" src="guide/01-gate.jpg" alt="입장 암호 화면" loading="lazy">
+    </div>
+  </section>
+
+  <!-- ===================== 픽업 신청 ===================== -->
+  <section id="rider">
+    <p class="eyebrow">For riders</p>
+    <h2>픽업 신청하기</h2>
+    <p class="muted">차가 필요할 때 이렇게 신청해요. 1분이면 끝나요.</p>
+
+    <div class="step">
+      <div>
+        <span class="n">01</span>
+        <h3>탑승 예의예절 읽기</h3>
+        <ul>
+          <li>모두가 기분 좋게 타고 내리기 위한 약속이에요.</li>
+          <li>다 읽고 <b>[네, 꼭 지킬게요]</b>를 눌러요.</li>
+        </ul>
+      </div>
+      <img class="shot" src="guide/02-etiquette.jpg" alt="예의예절 화면" loading="lazy">
+    </div>
+
+    <div class="step">
+      <div>
+        <span class="n">02</span>
+        <h3>지역 고르기</h3>
+        <ul><li>타는 곳이 있는 지역(동해, 삼척 등)을 눌러요.</li></ul>
+      </div>
+      <img class="shot" src="guide/03-region.jpg" alt="지역 선택 화면" loading="lazy">
+    </div>
+
+    <div class="step">
+      <div>
+        <span class="n">03</span>
+        <h3>신청자 정보와 탑승 시간 적기</h3>
+        <ul>
+          <li><b>이름, 연락처</b>: 운전자가 누가 타는지, 누구에게 연락할지 알 수 있게 적어요. 다음 신청 때는 자동으로 채워져요.</li>
+          <li><b>탑승 시간</b>: [오늘] [내일] [모레]를 누르거나 달력에서 날짜를 고르고, 시간을 골라요. 14일 뒤까지 신청할 수 있어요.</li>
+          <li><b>이동 목적</b>: 예) 주일 예배, 수련회</li>
+        </ul>
+      </div>
+      <img class="shot" src="guide/04-applicant.jpg" alt="신청자 정보 화면" loading="lazy">
+    </div>
+
+    <div class="step">
+      <div>
+        <span class="n">04</span>
+        <h3>픽업 위치 고르기</h3>
+        <ul>
+          <li>목록에서 타는 곳을 눌러요. <b>지도 ↗</b>를 누르면 위치를 확인할 수 있어요.</li>
+          <li><b>상세 위치 메모</b>(선택): 예) 주차장 쪽, 흰색 패딩 입고 있어요</li>
+          <li><b>[다음]</b>을 눌러요.</li>
+        </ul>
+      </div>
+      <img class="shot" src="guide/05-spot.jpg" alt="픽업 위치 화면" loading="lazy">
+    </div>
+
+    <div class="step">
+      <div>
+        <span class="n">04-1</span>
+        <h3>목록에 없는 곳이면: 기타 (직접 입력)</h3>
+        <ul>
+          <li>목록 맨 아래 <b>기타 (직접 입력)</b>을 누르고 장소 이름을 적어요.</li>
+          <li><b>현재 위치 보내기</b>를 누르면 지금 있는 곳이 지도 링크로 운전자에게 가요. 위치 권한을 물어보면 <b>허용</b>해 주세요.</li>
+        </ul>
+      </div>
+      <img class="shot" src="guide/06-custom.jpg" alt="직접 입력 화면" loading="lazy">
+    </div>
+
+    <div class="step">
+      <div>
+        <span class="n">05</span>
+        <h3>운전자 고르고 요청 보내기</h3>
+        <ul>
+          <li>그 지역에 등록된 운전자가 나와요. <b>여러 명</b> 골라도 돼요.</li>
+          <li><b>알림</b> 표시가 있는 운전자에게는 텔레그램 알림이 가요.</li>
+          <li>"텔레그램 미연결" 운전자는 고를 수 없어요. <b>[전화]</b>로 직접 연락해 주세요.</li>
+          <li><b>[선택한 N명에게 요청 보내기]</b>를 눌러요.</li>
+        </ul>
+      </div>
+      <img class="shot" src="guide/07-drivers.jpg" alt="운전자 선택 화면" loading="lazy">
+    </div>
+
+    <div class="step">
+      <div>
+        <span class="n">06</span>
+        <h3>응답 기다리기</h3>
+        <ul>
+          <li>앱을 열어 두면 운전자가 수락하는 순간 화면이 바로 바뀌어요.</li>
+          <li>앱을 닫아도 괜찮아요. 수락되면 봇이 텔레그램 메시지로 알려 주고, 다시 열면 이 화면으로 돌아와요.</li>
+          <li>필요 없어지면 <b>[요청 취소하기]</b>를 눌러 주세요. 운전자 알림도 함께 정리돼요.</li>
+        </ul>
+      </div>
+      <img class="shot" src="guide/08-waiting.jpg" alt="기다리는 화면" loading="lazy">
+    </div>
+
+    <div class="step">
+      <div>
+        <span class="n">07</span>
+        <h3>수락되면 운전자에게 연락하기</h3>
+        <ul>
+          <li>가장 먼저 수락한 운전자 <b>한 명</b>에게 배정돼요.</li>
+          <li><b>[전화]</b>를 눌러 시간과 장소를 한 번 더 확인해요.</li>
+          <li>아래에는 픽업 동네에 사는 다른 차량소지자 연락처도 나와요. 일정이 바뀌면 직접 부탁해 볼 수 있어요.</li>
+        </ul>
+      </div>
+      <img class="shot" src="guide/09-accepted.jpg" alt="수락 화면" loading="lazy">
+    </div>
+
+    <div class="box">
+      <b>모두 거절하거나 응답이 없으면</b>
+      고른 운전자가 모두 거절하면 봇이 알려 줘요. <b>[다른 운전자 고르기]</b>로 다시 보낼 수 있어요.
+      탑승 시간 3시간 뒤까지 아무도 수락하지 않으면 요청이 자동으로 마감돼요.
+    </div>
+  </section>
+
+  <!-- ===================== 운전자 ===================== -->
+  <section id="driver">
+    <p class="eyebrow">For drivers</p>
+    <h2>운전자로 등록하고 요청 받기</h2>
+
+    <div class="step">
+      <div>
+        <span class="n">01</span>
+        <h3>차량 등록하기</h3>
+        <ul>
+          <li>앱 오른쪽 위 <b>⚙️</b> → <b>차량 등록</b> 탭을 열어요.</li>
+          <li>이름, 차량번호, 연락처, 지역, 거주지(예: 동해시 천곡동)를 적고 <b>[차량 등록하기]</b>를 눌러요.</li>
+          <li>텔레그램 연결은 자동으로 돼요. 봇이 <b>"🚗 차량이 등록됐어요!"</b> 메시지를 보내면 알림 받을 준비가 끝난 거예요.</li>
+          <li>정보를 바꾸거나 그만두려면 같은 화면에서 <b>[저장]</b> 또는 <b>[등록 삭제]</b>를 눌러요.</li>
+        </ul>
+        <div class="box pink"><b>꼭 텔레그램 앱 안에서 등록해 주세요</b>그래야 요청 알림을 받을 수 있어요. "봇에게 /start 를 보내야…"라는 안내가 뜨면 봇 채팅에 <code>/start</code>를 한 번 보내 주세요.</div>
+      </div>
+      <img class="shot" src="guide/10-car.jpg" alt="차량 등록 화면" loading="lazy">
+    </div>
+
+    <div class="step">
+      <div>
+        <span class="n">02</span>
+        <h3>텔레그램으로 요청 받기</h3>
+        <ul>
+          <li>누군가 나를 고르면 봇이 이렇게 알려 줘요.<br>
+            <span class="muted">⏰ 탑승 시간 · 📍 픽업 위치 (+ 메모) · 🗺 지도 보기 · 👤 신청자 · 📝 이동 목적</span></li>
+          <li>갈 수 있으면 <b>✅ 수락</b>, 어려우면 <b>❌ 거절</b>을 눌러요.</li>
+          <li>수락하면 신청자 연락처가 메시지에 나와요. 전화해서 시간을 맞춰 주세요.</li>
+          <li>다른 운전자가 먼저 수락하면 메시지가 "다른 운전자가 수락했어요"로 바뀌어요.</li>
+        </ul>
+      </div>
+      <img class="shot" src="guide/08-waiting.jpg" alt="운전자 알림 예시" loading="lazy">
+    </div>
+
+    <div class="step">
+      <div>
+        <span class="n">03</span>
+        <h3>요청 목록 보기</h3>
+        <ul>
+          <li><b>⚙️ → 픽업 요청 목록</b>에서 나에게 온 요청과 내가 한 신청을 한눈에 볼 수 있어요.</li>
+          <li>알림 메시지를 못 찾겠으면 여기서도 <b>수락/거절</b>할 수 있어요.</li>
+        </ul>
+      </div>
+      <img class="shot" src="guide/11-list.jpg" alt="요청 목록 화면" loading="lazy">
+    </div>
+  </section>
+
+  <!-- ===================== 관리자 ===================== -->
+  <section id="admin">
+    <p class="eyebrow">For admins</p>
+    <h2>관리자 기능</h2>
+    <p class="muted">관리자에게만 보이는 기능이에요.</p>
+
+    <div class="step">
+      <div>
+        <span class="n">01</span>
+        <h3>픽업 장소 관리</h3>
+        <ul>
+          <li><b>⚙️ → 관리</b> 탭에서 픽업 장소를 추가·수정·삭제해요.</li>
+          <li><b>↑ ↓</b>로 신청 화면에 보이는 순서를 바꿔요.</li>
+          <li>지역 이름을 새로 적으면 지역이 추가돼요.</li>
+          <li><b>동네</b>(선택): 수락 화면의 "근처 차량소지자"를 찾을 때 써요.</li>
+          <li><b>구글맵 링크</b>(선택): 구글맵에서 <b>공유 → 링크 복사</b>한 주소를 넣어요. 비우면 이름으로 검색돼요.</li>
+        </ul>
+      </div>
+      <img class="shot" src="guide/12-admin.jpg" alt="관리 화면" loading="lazy">
+    </div>
+
+    <h3>관리자 추가</h3>
+    <p>최고 관리자는 <b>⚙️ → 관리</b> 아래쪽 목록에서 입장한 사람 옆 <b>[관리자로]</b>를 누르면 돼요. 추가된 사람에게는 봇이 알려 줘요.</p>
+
+    <h3>입장 암호 (봇 채팅에 보내는 명령)</h3>
+    <table>
+      <tr><th style="width:42%">명령</th><th>하는 일</th></tr>
+      <tr><td><code>/code</code></td><td>지금 암호와 입장한 사람 목록 보기</td></tr>
+      <tr><td><code>/code 새암호</code></td><td>암호 바꾸기 (4~30자). 이미 들어온 사람은 그대로 써요</td></tr>
+      <tr><td><code>/resetmembers</code></td><td>모두 새 암호로 다시 들어오게 하기</td></tr>
+      <tr><td><code>/code off</code></td><td>암호 없애기 (누구나 사용)</td></tr>
+      <tr><td><code>/id</code></td><td>내 텔레그램 번호 보기</td></tr>
+    </table>
+    <p class="muted">특정 사람만 내보내려면 구글 시트 <b>회원</b> 탭에서 그 줄을 지우면 돼요. 모든 신청 기록은 시트 <b>요청</b> 탭에 남아요.</p>
+  </section>
+
+  <!-- ===================== FAQ ===================== -->
+  <section id="faq">
+    <p class="eyebrow">FAQ</p>
+    <h2>자주 묻는 질문</h2>
+
+    <details>
+      <summary>[픽업 신청]을 눌러도 화면이 안 열려요</summary>
+      <p>텔레그램 앱을 완전히 껐다 켜거나, 봇 채팅에 <code>/start</code>를 보내고 새로 온 메시지의 버튼을 눌러 보세요. 텔레그램 앱이 오래된 버전이면 업데이트해 주세요.</p>
+    </details>
+    <details>
+      <summary>운전자 목록에 아무도 없어요</summary>
+      <p>그 지역에 등록된 운전자가 아직 없는 거예요. 운전자에게 ⚙️ → 차량 등록을 부탁해 주세요. 내가 운전자로 등록돼 있으면 내 이름은 목록에 나오지 않아요.</p>
+    </details>
+    <details>
+      <summary>운전자인데 알림이 안 와요</summary>
+      <p>봇 채팅에 <code>/start</code>를 한 번 보내 주세요. 봇을 시작하지 않았거나 봇을 차단했으면 알림을 보낼 수 없어요. 그래도 안 오면 ⚙️ → 차량 등록에서 [저장]을 한 번 더 눌러 보세요. "운전자 정보가 저장됐어요" 메시지가 오면 정상이에요.</p>
+    </details>
+    <details>
+      <summary>현재 위치 보내기가 안 돼요</summary>
+      <p>휴대폰 설정에서 텔레그램의 위치 권한을 <b>허용</b>해 주세요. 그래도 안 되면 장소 이름과 상세 위치 메모만 적어도 신청할 수 있어요.</p>
+    </details>
+    <details>
+      <summary>신청 내용을 바꾸고 싶어요</summary>
+      <p>기다리는 화면에서 <b>[요청 취소하기]</b>를 누르고 다시 신청해 주세요. 이미 수락됐다면 운전자에게 전화로 알려 주세요.</p>
+    </details>
+    <details>
+      <summary>입장 암호를 잊어버렸어요</summary>
+      <p>관리자에게 물어보세요. 한 번 들어간 휴대폰에서는 다시 묻지 않아요.</p>
+    </details>
+    <details>
+      <summary>내 정보는 누가 볼 수 있나요?</summary>
+      <p>운전자 목록(이름, 차량번호, 연락처, 거주지)은 입장 암호를 넣은 사람만 볼 수 있어요. 신청자 연락처는 <b>신청자 본인과 수락한 운전자</b>에게만 보여요. 운전자 등록은 언제든 ⚙️ → 차량 등록 → [등록 삭제]로 지울 수 있어요.</p>
+    </details>
+  </section>
+
+  <footer>YOUNG·CAR · 모두가 기분 좋게 타고 내리기 위한 약속을 지켜 주세요.</footer>
+</div>
+</body>
+</html>
