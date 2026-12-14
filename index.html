@@ -464,7 +464,7 @@ function vApplicant() {
       </div>
       <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:8px">
         <input class="input" id="aDate" name="rideDate" type="date" value="${esc(a.rideDate)}" min="${dayStr(0)}" max="${dayStr(MAX_DAYS_AHEAD)}" required>
-        <input class="input" id="aTime" name="rideHour" type="time" value="${esc(a.rideHour || "")}" step="300" required>
+        <input class="input" id="aTime" name="rideHour" type="time" value="${esc(a.rideHour || "")}" required>
       </div>
       <label class="f" for="aPurpose">이동 목적</label>
       <textarea class="input" id="aPurpose" name="purpose" maxlength="100" placeholder="예) 주일 예배" required>${esc(a.purpose)}</textarea>
