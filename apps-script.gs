@@ -45,6 +45,11 @@ const DEFAULT_ACCESS_CODE = '';
 // 암호를 이 횟수만큼 연속으로 틀리면 30분 동안 입력을 막습니다.
 const MAX_CODE_TRIES = 5;
 
+// 마일리지: 운전자가 요청을 수락하면 탑승 인원 1명당 아래 점수를 받습니다.
+const POINTS_ROUND_TRIP = 50; // 왕복
+const POINTS_ONE_WAY = 30;    // 편도
+const MAX_PASSENGERS = 6;     // 한 번에 신청할 수 있는 최대 인원
+
 // ----- 2. 아래는 수정하지 않아도 됩니다 ---------------------------------
 
 const TZ = 'Asia/Seoul';
@@ -53,7 +58,7 @@ const SHEETS = {
   requests: {
     name: '요청',
     headers: ['ID', '신청시각', '지역', '픽업위치', '신청자', '연락처', '이동목적', '신청자텔레그램ID',
-      '보낸운전자', '거절한운전자', '상태', '수락운전자', '처리시각', '메시지', '탑승시간', '상세위치', '위치링크', '직접입력'],
+      '보낸운전자', '거절한운전자', '상태', '수락운전자', '처리시각', '메시지', '탑승시간', '상세위치', '위치링크', '직접입력', '구분', '인원', '포인트'],
   },
   spots: { name: '픽업장소', headers: ['지역', '픽업위치', '동네', '지도링크'] },
   members: { name: '회원', headers: ['텔레그램ID', '이름', '통과일'] },
@@ -129,8 +134,12 @@ function handleApi(body) {
   if (!isMember(uid)) return { ok: false, locked: true, error: '입장 암호를 넣어 주세요.' };
 
   switch (body.action) {
-    case 'config':
-      return { ok: true, regions: getRegions(), me: publicDriver(findDriverByTg(uid), true), isAdmin: isAdmin(uid) };
+    case 'config': {
+      ensureWebhook();
+      const me = findDriverByTg(uid);
+      return { ok: true, regions: getRegions(), me: publicDriver(me, true), isAdmin: isAdmin(uid),
+        myPoints: me ? driverPoints(me.ID) : null, pointRates: { round: POINTS_ROUND_TRIP, oneWay: POINTS_ONE_WAY, max: MAX_PASSENGERS } };
+    }
     case 'drivers':
       return { ok: true, drivers: listDrivers(String(body.region || ''), uid) };
     case 'create':
@@ -146,7 +155,10 @@ function handleApi(body) {
     case 'deleteDriver':
       return withLock(() => deleteDriver(uid));
     case 'myRequests':
-      return withLock(() => ({ ok: true, requests: myRequests(uid) }));
+      return withLock(() => {
+        const me = findDriverByTg(uid);
+        return { ok: true, requests: myRequests(uid), myPoints: me ? driverPoints(me.ID) : null };
+      });
     case 'admin':
       if (!isAdmin(uid)) return { ok: false, error: '관리자만 할 수 있어요.' };
       return withLock(() => adminAction(body, uid));
@@ -316,7 +328,10 @@ function adminLoad(uid) {
   const list = Object.keys(people).filter((id) => !isOwner(id)).map((id) => ({
     id: id, name: people[id], admin: extras.indexOf(id) >= 0,
   })).sort((a, b) => (b.admin - a.admin) || a.name.localeCompare(b.name, 'ko'));
-  return { ok: true, spots: spots, people: list, isOwner: isOwner(uid) };
+  const requests = readTable('requests');
+  const ranking = readTable('drivers').map((d) => Object.assign({ name: d['이름'], car: d['차량번호'] }, driverPoints(d.ID, requests)))
+    .sort((a, b) => (b.total - a.total) || a.name.localeCompare(b.name, 'ko'));
+  return { ok: true, spots: spots, people: list, isOwner: isOwner(uid), ranking: ranking };
 }
 
 function createRequest(body, user) {
@@ -327,6 +342,9 @@ function createRequest(body, user) {
   const rideTime = String(a.rideTime || '');
   const region = clean(body.region, 20);
   const memo = clean(body.memo, 60);
+  const trip = a.trip === '편도' ? '편도' : '왕복';
+  const people = Math.min(MAX_PASSENGERS, Math.max(1, Math.floor(Number(a.people) || 1)));
+  const points = (trip === '왕복' ? POINTS_ROUND_TRIP : POINTS_ONE_WAY) * people;
   let spot;
   if (body.custom) {
     // 신청자가 목록에 없는 장소를 직접 적은 경우
@@ -362,6 +380,7 @@ function createRequest(body, user) {
     '이동목적': purpose, '탑승시간': rideTime, '상세위치': memo,
     '위치링크': spot.custom ? spot.map : '', '직접입력': spot.custom ? 'O' : '', '신청자텔레그램ID': String(user.id), '보낸운전자': targets.map((d) => d.ID).join(','),
     '거절한운전자': '', '상태': STATUS.wait, '수락운전자': '', '처리시각': '', '메시지': '{}',
+    '구분': trip, '인원': String(people), '포인트': String(points),
   };
 
   const text = driverAlertText(req);
@@ -427,10 +446,12 @@ function respond(id, uid, accept) {
     req['처리시각'] = nowText();
     writeRow('requests', req);
 
+    const earned = Number(req['포인트']) || 0;
+    const pointNote = earned ? '\n🎁 마일리지 <b>+' + earned + '점</b> (누적 ' + driverPoints(driver.ID).total + '점)' : '';
     Object.keys(msgs).forEach((driverId) => {
       const m = msgs[driverId];
       const text = driverId === driver.ID
-        ? driverAlertText(req) + '\n\n✅ <b>수락했어요!</b> 신청자에게 연락해 시간을 맞춰 주세요.\n📞 ' + esc(req['신청자']) + ' · ' + esc(req['연락처'])
+        ? driverAlertText(req) + '\n\n✅ <b>수락했어요!</b> 신청자에게 연락해 시간을 맞춰 주세요.\n📞 ' + esc(req['신청자']) + ' · ' + esc(req['연락처']) + pointNote
         : driverAlertText(req) + '\n\n🙆 다른 운전자가 수락했어요. 신경 써 주셔서 고마워요!';
       tg('editMessageText', { chat_id: m[0], message_id: m[1], text: text, parse_mode: 'HTML' });
     });
@@ -439,6 +460,7 @@ function respond(id, uid, accept) {
       text: '✅ <b>운전자가 수락했어요!</b>\n\n🚗 ' + esc(driver['이름']) + ' 님 · ' + esc(driver['차량번호']) +
         '\n📞 ' + esc(driver['연락처']) + '\n📍 ' + esc(req['지역']) + ' · ' + esc(req['픽업위치']) +
         (req['탑승시간'] ? '\n⏰ ' + rideLabel(req['탑승시간']) : '') +
+        (req['구분'] ? '\n🔁 ' + req['구분'] + ' · ' + (req['인원'] || 1) + '명' : '') +
         '\n\n운전자에게 연락해 한 번 더 확인해 주세요.',
     });
   } else {
@@ -521,7 +543,13 @@ function handleUpdate(update) {
     const q = update.callback_query;
     const m = /^([ar]):(\w+)$/.exec(q.data || '');
     if (!m) return tg('answerCallbackQuery', { callback_query_id: q.id });
-    const res = withLock(() => respond(m[2], String(q.from.id), m[1] === 'a'));
+    let res;
+    try {
+      res = withLock(() => respond(m[2], String(q.from.id), m[1] === 'a'));
+    } catch (err) {
+      console.error('respond', err);
+      res = { ok: false, error: '처리하지 못했어요. 잠시 후 다시 눌러 주세요. (' + String(err.message || err).slice(0, 80) + ')' };
+    }
     return tg('answerCallbackQuery', {
       callback_query_id: q.id, show_alert: !res.ok,
       text: res.ok ? (m[1] === 'a' ? '수락했어요! 신청자에게 연락해 주세요.' : '거절했어요.') : res.error,
@@ -549,6 +577,7 @@ function driverAlertText(r) {
     '📍 ' + esc(r['지역']) + ' · ' + esc(r['픽업위치']) + (r['직접입력'] ? ' (직접 입력)' : '') +
     (r['상세위치'] ? '\n   ↳ ' + esc(r['상세위치']) : '') +
     '\n🗺 <a href="' + esc(spotOf(r).map).replace(/"/g, '&quot;') + '">지도 보기</a>' +
+    (r['구분'] ? '\n🔁 ' + esc(r['구분']) + ' · ' + esc(r['인원'] || '1') + '명 · 🎁 ' + esc(r['포인트']) + '점' : '') +
     '\n👤 ' + esc(r['신청자']) +
     '\n📝 ' + esc(r['이동목적']) + '\n🕒 신청 ' + esc(r['신청시각']);
 }
@@ -556,7 +585,8 @@ function driverAlertText(r) {
 /** 탑승 시간 확인. 문제가 있으면 안내 문구를, 괜찮으면 '' 를 돌려준다. */
 function checkRideTime(v) {
   if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(v)) return '탑승 시간을 골라 주세요.';
-  const t = Utilities.parseDate(v, TZ, 'yyyy-MM-dd HH:mm').getTime();
+  let t;
+  try { t = Utilities.parseDate(v, TZ, 'yyyy-MM-dd HH:mm').getTime(); } catch (_) { t = NaN; }
   if (isNaN(t)) return '탑승 시간을 다시 골라 주세요.';
   if (t < Date.now() - 10 * 60000) return '이미 지난 시간이에요. 탑승 시간을 다시 골라 주세요.';
   if (t > Date.now() + MAX_DAYS_AHEAD * 86400000) return MAX_DAYS_AHEAD + '일 안의 시간만 신청할 수 있어요.';
@@ -565,7 +595,8 @@ function checkRideTime(v) {
 
 /** '2026-12-11 09:30' → '내일 12월 11일 (목) 오전 9:30' */
 function rideLabel(v) {
-  const d = Utilities.parseDate(v, TZ, 'yyyy-MM-dd HH:mm');
+  let d;
+  try { d = Utilities.parseDate(v, TZ, 'yyyy-MM-dd HH:mm'); } catch (_) { return v; }
   if (isNaN(d.getTime())) return v;
   const day = (x) => Utilities.formatDate(x, TZ, 'yyyy-MM-dd');
   const today = day(new Date());
@@ -583,7 +614,7 @@ function setup() {
   const me = tg('getMe', {});
   console.log('봇:', me.ok ? '@' + me.result.username : JSON.stringify(me));
   console.log('웹훅:', JSON.stringify(tg('setWebhook', {
-    url: WEB_APP_URL + '?hook=' + encodeURIComponent(HOOK_SECRET),
+    url: expectedHookUrl(),
     allowed_updates: ['message', 'callback_query'],
     drop_pending_updates: true,
   })));
@@ -607,6 +638,15 @@ function checkSetup() {
     console.log(ok(!missing.length) + ' 시트 "' + SHEETS[k].name + '": ' + (sh.getLastRow() - 1) + '줄' +
       (missing.length ? ' / 제목 줄에 없는 칸: ' + missing.join(', ') : ''));
   });
+  const wh = tg('getWebhookInfo', {});
+  if (!wh.ok) console.log('❌ 웹훅: 봇 토큰을 확인해 주세요. ' + JSON.stringify(wh));
+  else {
+    const same = wh.result.url === expectedHookUrl();
+    console.log(ok(same) + ' 웹훅(✅수락 버튼): ' + (same ? '연결됨' : '주소가 달라요 → setup 을 다시 실행하세요') +
+      (wh.result.pending_update_count ? ' / 밀린 알림 ' + wh.result.pending_update_count + '개' : '') +
+      (wh.result.last_error_message ? ' / 마지막 오류: ' + wh.result.last_error_message + ' (' +
+        Utilities.formatDate(new Date(wh.result.last_error_date * 1000), TZ, 'MM-dd HH:mm') + ')' : ''));
+  }
   const regions = getRegions();
   console.log(ok(regions.length) + ' 픽업 장소: ' + (regions.length
     ? regions.map((r) => r.name + ' ' + r.spots.length + '곳').join(', ')
@@ -632,6 +672,7 @@ function requestView(r, withDriverPhone, drivers) {
     id: r.ID, time: r['신청시각'], status: statusKey(r['상태']), region: r['지역'], spot: spot,
     applicant: { name: r['신청자'], phone: withDriverPhone ? r['연락처'] : '', purpose: r['이동목적'] },
     rideTime: r['탑승시간'], rideLabel: r['탑승시간'] ? rideLabel(r['탑승시간']) : '',
+    trip: r['구분'], people: Number(r['인원']) || (r['구분'] ? 1 : 0), points: Number(r['포인트']) || 0,
     sentCount: splitIds(r['보낸운전자']).length, rejectedCount: splitIds(r['거절한운전자']).length,
     driver: accepted ? publicDriver(accepted, withDriverPhone) : null,
   };
@@ -697,8 +738,9 @@ function spotOf(r) {
 
 function expireIfNeeded(r) {
   if (r['상태'] !== STATUS.wait) return;
-  const t = Utilities.parseDate(r['탑승시간'] || r['신청시각'], TZ, 'yyyy-MM-dd HH:mm');
-  if (Date.now() - t.getTime() > EXPIRE_MINUTES * 60000) closeRequest(r, STATUS.expired);
+  let t;
+  try { t = Utilities.parseDate(r['탑승시간'] || r['신청시각'], TZ, 'yyyy-MM-dd HH:mm').getTime(); } catch (_) { return; }
+  if (Date.now() - t > EXPIRE_MINUTES * 60000) closeRequest(r, STATUS.expired);
 }
 
 /** 대기 중인 요청을 취소/만료로 닫고 운전자들에게 온 알림의 버튼을 없앤다. */
@@ -712,6 +754,40 @@ function closeRequest(r, status) {
     tg('editMessageText', { chat_id: msgs[k][0], message_id: msgs[k][1], parse_mode: 'HTML',
       text: driverAlertText(r) + '\n\n' + note });
   });
+}
+
+/** 운전자 마일리지: 수락한 요청의 포인트 합계 (전체 / 이번 달) */
+function driverPoints(driverId, requests) {
+  const month = Utilities.formatDate(new Date(), TZ, 'yyyy-MM');
+  const out = { total: 0, month: 0, rides: 0 };
+  (requests || readTable('requests')).forEach((r) => {
+    if (r['상태'] !== STATUS.accepted || r['수락운전자'] !== driverId) return;
+    const p = Number(r['포인트']) || 0;
+    out.total += p;
+    out.rides++;
+    if ((r['탑승시간'] || r['신청시각']).slice(0, 7) === month) out.month += p;
+  });
+  return out;
+}
+
+function expectedHookUrl() { return WEB_APP_URL + '?hook=' + encodeURIComponent(HOOK_SECRET); }
+
+/**
+ * 텔레그램 버튼(✅ 수락)은 웹훅으로 들어온다. 코드를 새로 붙여넣으며 HOOK_SECRET 이나 WEB_APP_URL 이 바뀌면
+ * 웹훅이 끊겨 수락 버튼이 먹지 않으므로, 미니앱이 열릴 때 (3시간에 한 번) 확인하고 저절로 다시 연결한다.
+ */
+function ensureWebhook() {
+  if (!/\/exec$/.test(WEB_APP_URL) || BOT_TOKEN.indexOf(':') < 0) return;
+  const cache = CacheService.getScriptCache();
+  if (cache.get('webhook-ok')) return;
+  const info = tg('getWebhookInfo', {});
+  if (!info.ok) return;
+  if (info.result.url !== expectedHookUrl()) {
+    const res = tg('setWebhook', { url: expectedHookUrl(), allowed_updates: ['message', 'callback_query'] });
+    console.log('웹훅 다시 연결:', JSON.stringify(res));
+    if (!res.ok) return;
+  }
+  cache.put('webhook-ok', '1', 10800);
 }
 
 function statusKey(s) {
@@ -798,7 +874,11 @@ function readTable(key) {
   const headers = values.shift();
   return values.map((row, i) => {
     const o = { _row: i + 2 };
-    headers.forEach((h, j) => { o[h] = String(row[j] === null || row[j] === undefined ? '' : row[j]).trim(); });
+    headers.forEach((h, j) => {
+      const v = row[j];
+      // 칸 서식이 텍스트가 아니면 시트가 '2026-12-22 10:30' 같은 값을 날짜로 바꿔 버린다. 원래 글자로 되돌린다.
+      o[h] = v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm') : String(v === null || v === undefined ? '' : v).trim();
+    });
     return o;
   }).filter((o) => o[headers[0]] !== '');
 }

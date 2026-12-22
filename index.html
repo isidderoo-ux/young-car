@@ -128,6 +128,16 @@
     .tabs button.on { color: var(--text); border-bottom-color: var(--text); }
     .sheet-body { flex: 1; overflow-y: auto; padding: 0 20px calc(28px + env(safe-area-inset-bottom)); }
     .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+    .stepper button { width: 42px; height: 40px; font-size: 20px; color: var(--accent); }
+    .stepper button:disabled { color: var(--line); }
+    .stepper b { min-width: 46px; text-align: center; font-weight: 600; }
+    .points { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; margin-top: 14px; font-size: 14px; }
+    .points b { color: var(--accent-dark); font-size: 17px; }
+    .mile { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin: 4px 0 2px; }
+    .mile div { background: var(--accent-soft); border-radius: 12px; padding: 12px 4px; }
+    .mile b { display: block; font-size: 20px; color: var(--accent-dark); }
+    .mile small { color: var(--muted); font-size: 12px; }
     .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 9px 18px; font-size: 14px; }
     .chip.on { border-color: var(--text); background: var(--text); color: #fff; font-weight: 600; }
     .req { border: 1px solid var(--line); background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 10px; }
@@ -223,6 +233,7 @@ const S = {
   regions: [], me: null,
   region: null, spot: null,
   applicant: LS.get("applicant", { name: "", phone: "", purpose: "" }),
+  rates: { round: 50, oneWay: 30, max: 6 }, myPoints: null,
   drivers: [], selected: new Set(), loadingDrivers: false,
   request: null, sending: false,
   tab: "car", myList: null, editRegion: null,
@@ -271,6 +282,12 @@ const M = {
   me: null, requests: [],
 };
 function wait(ms) { return new Promise((r) => setTimeout(r, ms)); }
+function mockPoints(id) {
+  const base = { d1: 230, d2: 80 }[id] || 0, rides = { d1: 5, d2: 2 }[id] || 0;
+  const acc = M.requests.filter((r) => r.status === "accepted" && r.acceptedBy === id);
+  const got = acc.reduce((a, r) => a + r.points, 0);
+  return { total: base + got, month: Math.round(base / 3) + got, rides: rides + acc.length };
+}
 async function mock(action, d) {
   await wait(250);
   const view = (r) => {
@@ -285,7 +302,7 @@ async function mock(action, d) {
     case "config":
       // 미리보기에서 입장 암호 화면 보기: 주소 끝에 ?gate (암호 1234)
       if (/[?&]gate/.test(location.search) && !M.joined) { showGate(); const e = new Error("입장 암호를 넣어 주세요."); e.locked = true; throw e; }
-      return { ok: true, regions: M.regions, me: M.me, isAdmin: true };
+      return { ok: true, regions: M.regions, me: M.me, isAdmin: true, myPoints: M.me ? mockPoints("me") : null, pointRates: { round: 50, oneWay: 30, max: 6 } };
     case "join":
       if (d.code.trim() !== "1234") throw new Error("암호가 달라요. (미리보기 암호: 1234)");
       M.joined = true; return { ok: true };
@@ -296,7 +313,9 @@ async function mock(action, d) {
             map: d.custom.lat != null ? `https://www.google.com/maps?q=${d.custom.lat},${d.custom.lng}` : mapUrl(d.region + " " + d.spot) }
         : Object.assign({}, M.regions.find((r) => r.name === d.region).spots.find((s) => s.name === d.spot));
       spot.memo = d.memo || "";
+      const people = d.applicant.people || 1, trip = d.applicant.trip === "편도" ? "편도" : "왕복";
       const r = { id: "p" + Date.now(), time: nowText(), status: "waiting", region: d.region, spot, applicant: d.applicant,
+        trip, people, points: (trip === "왕복" ? 50 : 30) * people,
         targets: d.driverIds, sentCount: d.driverIds.length, rejectedCount: 0, rejected: [], role: "mine" };
       M.requests.unshift(r);
       setTimeout(() => showMockTelegram(r), 1400);
@@ -321,7 +340,7 @@ async function mock(action, d) {
       return { ok: true, me: M.me, canNotify: true };
     }
     case "deleteDriver": M.drivers = M.drivers.filter((x) => x !== M.me); M.me = null; return { ok: true };
-    case "myRequests": return { ok: true, requests: M.requests.map(view) };
+    case "myRequests": return { ok: true, requests: M.requests.map(view), myPoints: M.me ? mockPoints("me") : null };
     case "admin": {
       const sp = d.spot || {}, i = sp.row ? sp.row - 2 : -1;
       if (d.op === "saveSpot") {
@@ -335,7 +354,8 @@ async function mock(action, d) {
         const j = M.spots.indexOf(o); if (o) [M.spots[i], M.spots[j]] = [M.spots[j], M.spots[i]];
       }
       if (d.op === "setAdmin") M.people.find((x) => x.id === d.target).admin = !!d.on;
-      return { ok: true, spots: M.spots.map((x, k) => Object.assign({ row: k + 2 }, x)), people: M.people, isOwner: true };
+      return { ok: true, spots: M.spots.map((x, k) => Object.assign({ row: k + 2 }, x)), people: M.people, isOwner: true,
+        ranking: M.drivers.map((x) => Object.assign({ name: x.name, car: x.car }, mockPoints(x.id))).sort((a, b) => b.total - a.total) };
     }
   }
 }
@@ -353,7 +373,7 @@ function showMockTelegram(r) {
 
 ⏰ <b>${esc(rideOf(r))}</b>
 📍 ${esc(r.region)} · ${esc(r.spot.name)}${r.spot.memo ? "\n   ↳ " + esc(r.spot.memo) : ""}
-🗺 지도 보기
+🗺 지도 보기${r.trip ? `\n🔁 ${esc(r.trip)} · ${r.people}명 · 🎁 ${r.points}점` : ""}
 👤 ${esc(r.applicant.name)}
 📝 ${esc(r.applicant.purpose)}
 🕒 신청 ${esc(r.time)}
@@ -466,6 +486,16 @@ function vApplicant() {
         <input class="input" id="aDate" name="rideDate" type="date" value="${esc(a.rideDate)}" min="${dayStr(0)}" max="${dayStr(MAX_DAYS_AHEAD)}" required>
         <input class="input" id="aTime" name="rideHour" type="time" value="${esc(a.rideHour || "")}" required>
       </div>
+      <label class="f">왕복 / 편도</label>
+      <div class="chips" id="tripChips">
+        <button type="button" class="chip${a.trip !== "편도" ? " on" : ""}" data-act="trip" data-v="왕복">왕복</button>
+        <button type="button" class="chip${a.trip === "편도" ? " on" : ""}" data-act="trip" data-v="편도">편도</button>
+      </div>
+      <input type="hidden" name="trip" value="${a.trip === "편도" ? "편도" : "왕복"}">
+      <label class="f">탑승 인원</label>
+      <div class="stepper"><button type="button" data-act="people" data-v="-1" aria-label="한 명 줄이기">−</button><b id="peopleN">${peopleOf(a)}명</b><button type="button" data-act="people" data-v="1" aria-label="한 명 늘리기">+</button></div>
+      <input type="hidden" name="people" value="${peopleOf(a)}">
+      <div class="points" id="pointsBox">${pointsHtml(a.trip, peopleOf(a))}</div>
       <label class="f" for="aPurpose">이동 목적</label>
       <textarea class="input" id="aPurpose" name="purpose" maxlength="100" placeholder="예) 주일 예배" required>${esc(a.purpose)}</textarea>
       <button class="btn" type="submit">확인</button>
@@ -513,7 +543,7 @@ function vDrivers() {
       : `<div class="choice off"><span class="check"></span><span class="grow"><b>${esc(d.name)}</b><small>${esc(d.car)} · 텔레그램 미연결 · 전화로 연락해 주세요</small></span><a class="call line" href="tel:${esc(d.phone)}">${ic("phone")}전화</a></div>`).join("")}`;
   return `${bars()}<div class="card">
     <h1>누구에게 부탁할까요?</h1>
-    <p class="sub">${esc(rideLabel(S.applicant.rideTime))} · ${esc(S.spot.name)}${S.spot.memo ? " (" + esc(S.spot.memo) + ")" : ""}<br>알림 보낼 운전자를 골라 주세요. 여러 명 골라도 돼요.</p>
+    <p class="sub">${esc(rideLabel(S.applicant.rideTime))} · ${esc(S.applicant.trip || "왕복")} ${peopleOf(S.applicant)}명 · ${esc(S.spot.name)}${S.spot.memo ? " (" + esc(S.spot.memo) + ")" : ""}<br>알림 보낼 운전자를 골라 주세요. 여러 명 골라도 돼요.</p>
     ${list}
     <button class="btn" data-act="send" ${!n || S.sending ? "disabled" : ""}>${S.sending ? '<span class="spinner"></span>보내는 중…' : n ? `선택한 ${n}명에게 요청 보내기` : "운전자를 골라 주세요"}</button>
   </div>
@@ -523,6 +553,7 @@ function vDrivers() {
 function detailRows(r) {
   return `<table class="kv">
     ${rideOf(r) ? `<tr><td>탑승 시간</td><td><b>${esc(rideOf(r))}</b></td></tr>` : ""}
+    ${tripOf(r) ? `<tr><td>이동</td><td>${esc(tripOf(r))}</td></tr>` : ""}
     <tr><td>지역</td><td>${esc(r.region)}</td></tr>
     <tr><td>픽업 위치</td><td>${esc(r.spot.name)}${r.spot.memo ? `<br><small style="color:var(--muted)">${esc(r.spot.memo)}</small>` : ""} <a class="mapbtn" href="${esc(r.spot.map)}" data-act="link" target="_blank" rel="noopener">지도 ${ic("map")}</a></td></tr>
     <tr><td>신청자</td><td>${esc(r.applicant.name)}${r.applicant.phone ? " · " + esc(r.applicant.phone) : ""}</td></tr>
@@ -642,7 +673,7 @@ function restart() {
 async function reloadRegions() {
   try {
     const j = await api("config");
-    S.regions = j.regions || []; S.me = j.me || S.me;
+    S.regions = j.regions || []; S.me = j.me || S.me; setPoints(j);
     document.getElementById("regionsLabel").textContent = S.regions.map((r) => r.name).join(" · ") || "픽업 신청";
     if (!S.regions.length) toast("시트 '픽업장소' 탭에 지역이 없어요. 관리자에게 알려 주세요.");
   } catch (e) { toast(e.message); }
@@ -650,7 +681,7 @@ async function reloadRegions() {
 }
 
 function openSettings() {
-  if (!S.regions.length) reloadRegions();
+  if (!S.regions.length || S.me) reloadRegions(); // 마일리지도 새로 받아 온다
   document.getElementById("overlay").classList.add("show");
   document.getElementById("sheet").classList.add("show");
   if (tg) tg.BackButton.show();
@@ -673,11 +704,21 @@ function renderSheet() {
   if (S.tab === "admin" && S.admin === null) adminCall("load");
 }
 
+function vMileage() {
+  const p = S.myPoints;
+  if (!S.me || !p) return "";
+  return `<div class="card">
+    <h2>내 마일리지</h2>
+    <div class="mile"><div><b>${p.total.toLocaleString()}</b><small>누적 점수</small></div><div><b>${p.month.toLocaleString()}</b><small>이번 달</small></div><div><b>${p.rides}</b><small>운행 횟수</small></div></div>
+    <p class="note">요청을 수락하면 1명당 왕복 ${S.rates.round}점, 편도 ${S.rates.oneWay}점이 쌓여요.</p>
+  </div>`;
+}
+
 function vCarForm() {
   // 다시 그릴 때 적고 있던 값을 잃지 않도록 입력 중인 값을 먼저 쓴다.
   const m = Object.assign({}, S.me || {}, S.carDraft || {});
   if (!S.editRegion) S.editRegion = m.region || (S.regions[0] && S.regions[0].name) || "";
-  return `<div class="card">
+  return `${vMileage()}<div class="card">
     <h2>${S.me ? "내 정보 수정" : "운전자로 차량 등록"}</h2>
     <p class="sub">${S.me ? "잘못 적은 곳을 고치고 저장을 눌러 주세요." : "등록하면 같은 지역 신청자가 나에게 픽업을 부탁할 수 있고, 요청이 오면 텔레그램으로 알려 드려요."}</p>
     <form id="carForm">
@@ -708,6 +749,7 @@ function vMyList() {
     <div class="top"><span class="badge ${r.status}">${label[r.status]}</span><small>${esc(r.time)}</small></div>
     <p><b>${esc(r.region)} · ${esc(r.spot.name)}</b>${r.spot.memo ? ` <span style="color:var(--muted)">(${esc(r.spot.memo)})</span>` : ""}</p>
     ${rideOf(r) ? `<p>⏰ ${esc(rideOf(r))}</p>` : ""}
+    ${tripOf(r) ? `<p>🔁 ${esc(tripOf(r))}</p>` : ""}
     <p>${r.role === "mine" ? (r.driver ? `🚗 ${esc(r.driver.name)} · ${esc(r.driver.phone)}` : `운전자 ${r.sentCount}명에게 보냄`) : `👤 ${esc(r.applicant.name)}${r.applicant.phone ? " · " + esc(r.applicant.phone) : ""}`}</p>
     <p style="color:var(--muted)">📝 ${esc(r.applicant.purpose)}</p>
     ${r.role === "incoming" && r.status === "waiting" && !r.myResponse ? `<div class="act"><button class="yes" data-act="respond" data-yes="1" data-id="${r.id}">✅ 수락</button><button data-act="respond" data-id="${r.id}">❌ 거절</button></div>` : ""}
@@ -753,6 +795,11 @@ function vAdmin() {
     ${editing && !editing.row ? form(editing) : `<button class="btn ghost" data-act="spotNew">+ 픽업 장소 추가</button>`}
     <p class="note">순서는 신청 화면에 보이는 순서예요. 지역 이름을 새로 적으면 지역이 추가돼요.</p>
 
+    <div class="section-t" style="margin-top:28px">운전자 마일리지</div>
+    ${(A.ranking || []).length ? `<div class="req">${A.ranking.map((x, k) => `<div class="contact"><div><b>${k + 1}. ${esc(x.name)}</b><small>${esc(x.car)} · 운행 ${x.rides}회 · 이번 달 ${x.month.toLocaleString()}점</small></div><b style="color:var(--accent-dark)">${x.total.toLocaleString()}점</b></div>`).join("")}</div>`
+      : `<div class="empty">등록된 운전자가 없어요.</div>`}
+    <p class="note">1명당 왕복 ${S.rates.round}점, 편도 ${S.rates.oneWay}점. 점수는 서버 코드 맨 위 설정에서 바꿀 수 있어요.</p>
+
     <div class="section-t" style="margin-top:28px">관리자</div>
     ${A.isOwner ? `<p class="sub" style="margin-bottom:12px">관리자는 픽업 장소를 고치고 봇에서 입장 암호를 바꿀 수 있어요.</p>
       ${A.people.length ? A.people.map((x) => `<div class="contact"><div><b>${esc(x.name)}</b>${x.admin ? `<small style="color:var(--accent)">관리자</small>` : ""}</div>
@@ -777,7 +824,7 @@ function findSpot(row) { return S.admin.spots.find((x) => x.row === Number(row))
 function spotRef(sp) { return { row: sp.row, origRegion: sp.region, origName: sp.name }; }
 
 async function loadMyList() {
-  try { S.myList = (await api("myRequests")).requests; }
+  try { const j = await api("myRequests"); S.myList = j.requests; setPoints(j); }
   catch (e) { S.myList = []; toast(e.message); }
   if (S.tab === "list") renderSheet();
 }
@@ -794,6 +841,7 @@ async function saveCar(form) {
     const j = await api("saveDriver", { driver: v });
     const isNew = !S.me;
     S.me = j.me; S.carDraft = null;
+    if (!S.myPoints) S.myPoints = { total: 0, month: 0, rides: 0 };
     toast(j.canNotify === false ? "저장했어요. 봇에게 /start 를 보내야 알림을 받을 수 있어요." : isNew ? "차량이 등록됐어요" : "저장했어요.");
     haptic("success");
     renderSheet();
@@ -889,6 +937,22 @@ document.addEventListener("click", async (ev) => {
     case "editRegion": S.editRegion = v; return renderSheet();
     case "reloadRegions": return reloadRegions();
     case "retryInit": return init();
+    case "trip": {
+      const f = document.getElementById("applicantForm");
+      f.trip.value = v;
+      el.parentNode.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === el));
+      document.getElementById("pointsBox").innerHTML = pointsHtml(v, Number(f.people.value));
+      return;
+    }
+    case "people": {
+      const f = document.getElementById("applicantForm");
+      const n = Math.min(S.rates.max, Math.max(1, Number(f.people.value) + Number(v)));
+      f.people.value = n;
+      document.getElementById("peopleN").textContent = n + "명";
+      document.getElementById("pointsBox").innerHTML = pointsHtml(f.trip.value, n);
+      haptic("select");
+      return;
+    }
     case "rideDay":
       document.getElementById("aDate").value = dayStr(Number(v));
       el.parentNode.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === el));
@@ -950,6 +1014,7 @@ document.addEventListener("submit", (ev) => {
     if (phoneDigits(v.phone).length < 9) return toast("연락처를 확인해 주세요.");
     if (!v.rideDate || !v.rideHour) return toast("탑승 시간을 골라 주세요.");
     v.rideTime = v.rideDate + " " + v.rideHour;
+    v.people = Number(v.people) || 1;
     const t = new Date(v.rideDate + "T" + v.rideHour);
     if (t < Date.now() - 10 * 60000) return toast("이미 지난 시간이에요. 탑승 시간을 다시 골라 주세요.");
     S.applicant = v; LS.set("applicant", v);
@@ -1014,6 +1079,14 @@ function getLocation() {
     } else browser();
   });
 }
+function setPoints(j) {
+  if (j.pointRates) S.rates = j.pointRates;
+  if ("myPoints" in j) S.myPoints = j.myPoints;
+}
+function peopleOf(a) { return Math.min(S.rates.max, Math.max(1, Number(a.people) || 1)); }
+function pointsOf(trip, n) { return (trip === "편도" ? S.rates.oneWay : S.rates.round) * n; }
+function pointsHtml(trip, n) { return `<span>🎁 운전자 마일리지<br><small style="color:var(--muted)">1명당 ${trip === "편도" ? "편도 " + S.rates.oneWay : "왕복 " + S.rates.round}점</small></span><b>${pointsOf(trip, n)}점</b>`; }
+function tripOf(r) { return r.trip ? `${r.trip} · ${r.people || 1}명 · 마일리지 ${r.points}점` : ""; }
 function rideOf(r) { return r.rideLabel || rideLabel(r.rideTime || (r.applicant && r.applicant.rideTime)); }
 function mapUrl(q) { return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q); }
 function phoneDigits(s) { return String(s || "").replace(/\D/g, ""); }
@@ -1047,7 +1120,7 @@ async function init() {
   S.step = "loading"; render();
   try {
     const j = await api("config");
-    S.regions = j.regions || []; S.me = j.me || null; S.isAdmin = !!j.isAdmin; S.configError = "";
+    S.regions = j.regions || []; S.me = j.me || null; S.isAdmin = !!j.isAdmin; S.configError = ""; setPoints(j);
   } catch (e) {
     if (e.locked) return; // 입장 암호 화면
     S.configError = e.message || "알 수 없는 오류";
