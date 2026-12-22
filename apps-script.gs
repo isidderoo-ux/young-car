@@ -24,9 +24,9 @@ const MINI_APP_URL = 'https://young-car.beommy.com/';
 // 텔레그램만 알림을 보낼 수 있도록 하는 비밀값. 영문·숫자로 아무렇게나 길게 바꿔 주세요.
 const HOOK_SECRET = 'change-me-to-a-long-random-string';
 
-// 탑승 시간이 이만큼(분) 지나도 아무도 수락하지 않으면 요청이 마감됩니다. (180 = 3시간)
+// 탑승 시간이 이만큼(분) 지나도 아무도 수락하지 않으면 요청이 마감됩니다. (360 = 6시간)
 // (탑승 시간이 없는 예전 요청은 신청 후 이 시간이 지나면 마감)
-const EXPIRE_MINUTES = 180;
+const EXPIRE_MINUTES = 360;
 
 // 신청할 수 있는 탑승 시간: 지금부터 며칠 뒤까지
 const MAX_DAYS_AHEAD = 14;
